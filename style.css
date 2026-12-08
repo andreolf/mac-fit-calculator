@@ -65,3 +65,24 @@ textarea{width:100%;background:var(--card2);border:1px solid var(--border);color
 th.sort{cursor:pointer;user-select:none}th.sort:hover{color:var(--text)}
 .lbfilters{margin-bottom:12px}
 .err{color:var(--bad)}
+.banner{background:#1a2405;border:1px solid #4d7c0f;color:#ecfccb;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:15px}
+.banner a{color:#c6ff3d;font-weight:700}
+.wrapped{border-color:#3f6212;background:linear-gradient(180deg,#141a10,#12161f 40%)}
+.quiz .q{margin-bottom:12px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{margin:0;cursor:pointer}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:inline-block;padding:8px 12px;border:1px solid var(--border);border-radius:999px;font-size:14px;color:var(--text);background:var(--card2)}
+.seg input:checked+span{background:#c6ff3d;color:#0a0d10;border-color:#c6ff3d;font-weight:700}
+.seg input:focus-visible+span{outline:2px solid #38bdf8}
+.savings{margin-top:8px;border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:var(--card2)}
+.savings summary{cursor:pointer;font-weight:600;font-size:14px}
+table.tasks td{vertical-align:middle}
+table.tasks input[type=number]{width:84px;padding:6px 8px;font-size:14px}
+table.tasks select{width:auto;padding:6px 8px;font-size:14px}
+table.tasks .io{display:flex;gap:6px;align-items:center}
+.sumline{margin-top:12px;font-size:15px}
+.canvaswrap{display:flex;justify-content:center;background:#05070a;border:1px solid var(--border);border-radius:12px;padding:12px}
+#wCanvas{max-width:100%;height:auto;max-height:640px;border-radius:8px}
+.posttext{white-space:pre-wrap;background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:10px;font-size:13px}
+a.btn{text-decoration:none;display:inline-block}

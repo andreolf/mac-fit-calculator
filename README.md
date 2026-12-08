@@ -79,6 +79,40 @@ An array of objects. Every field is optional except `chip`, `ram_gb`, `model`, `
 
 (The values above only show the types; they aren't a real result. The file ships as an empty array.)
 
+## My Local AI Wrapped (share card)
+
+A short quiz (Mac, how often you use local AI, main use, runtime, model, plus optional cloud spend and measured tok/s) builds a 1080x1920 or 1200x675 PNG, drawn on a canvas with system fonts. It has three paths:
+
+- **Local:** your measured tok/s (or the verdict), model, quant, memory left and the biggest model you can run.
+- **Cloud only, with a Mac:** "Your <Mac> could run <best model> free and offline". The "$X/mo" line only shows if you typed a spend.
+- **No Mac:** the smallest current Mac config that fits the model. No prices are shown because none are sourced.
+
+**Labels:** fixed rules, and the first match wins. The full list with subtitles is in the "How labels work" note on the page and in `wrapped.js` (`RULES`). In order:
+
+1. MAC WINDOW SHOPPER: no Mac.
+2. CLOUD MAXI: cloud only and spend ≥ $20/mo.
+3. LOCAL CURIOUS: cloud only.
+4. QUANT GOBLIN: ≤ 3.5 bpw.
+5. CONTEXT HOARDER: ≥ 128K context.
+6. VIDEO WIZARD: main use is video or images.
+7. RAM MAXXER: ≥ 96 GB.
+8. MOE ENJOYER: active params < half the total.
+9. TINY MODEL MONK: < 10B.
+10. CLOUD REFUGEE: uses local AI daily.
+11. LOCAL CURIOUS: everything else.
+
+**Rank pills** ("faster than N% of … users") only appear once a chip+model bucket has at least 10 real leaderboard results.
+
+**Savings estimate:** you choose tasks and how often (per day or per week). The tasks are coding, writing, summaries, video, agents, email triage, Slack drafts, email replies, meeting notes, calendar cleanup, tweets, translation and file renaming.
+
+- **Tokens per task** are editable assumptions. Each default explains itself, based on OpenAI's "1 token ≈ 4 chars ≈ 0.75 words" and Gemini's "263 tokens per second of video".
+- **Cloud cost** = tokens × the official API price of a model you pick. Prices come from the official pricing pages, read 2026-12-07; URLs are in `wrapped.js`. Gemini 3.8 Flash's promo price ends 2026-12-31, so the date is handled. You can also type a custom price.
+- **Subscription:** your typed subscription spend is added only if you tick the box.
+- **Local** costs $0 in API fees. Electricity only counts if you enter a kWh price and watts. There's no default for watts because Apple publishes no AI-load figure.
+- **The card line** appears only when the inputs are set, and is always labelled as an estimate.
+
+**Sharing:** download or copy the PNG; X, LinkedIn and Reddit links come prefilled. You still attach the image yourself, because those sites can't take it from a link. The shared link restores your setup and asks the visitor to make their own card.
+
 ## Data sources
 
 - **Memory bandwidth:** only Apple's official tech spec pages (apple.com/*/specs and support.apple.com tech specs). Every URL is listed in `app.js` and in the page footer. Base M1 has no figure on Apple's page, so you enter it yourself.
@@ -91,7 +125,9 @@ An array of objects. Every field is optional except `chip`, `ram_gb`, `model`, `
 ```sh
 python3 -m http.server 8765   # then open http://localhost:8765 (sign-in only works on the live Space)
 node tests/unit.test.js        # PR payload, config parsing, best fit, GGUF grouping
+node tests/wrapped.test.js     # Wrapped: paths, label rules, prices, savings, share texts
 python3 tests/e2e.py           # Playwright: UI, Hub autofill, share/save, leaderboard, mocked OAuth + PR
+python3 tests/wrapped_e2e.py   # Playwright: all three card paths, both formats, mobile
 ```
 
 ## Licence

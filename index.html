@@ -21,6 +21,8 @@
     <p class="sub">Pick an Apple Silicon Mac and a model. Get the weight footprint, KV cache, usable-memory headroom, a fit verdict, and a memory-bandwidth ceiling for decode speed.</p>
   </header>
 
+  <div id="sharedBanner" class="banner hidden" role="note">Someone shared their <b>Local AI Wrapped</b> setup with you. <a href="#wrapped" id="sharedGo">Get your own card ↓</a></div>
+
   <section class="card">
     <h2>Your Mac</h2>
     <div class="grid">
@@ -119,6 +121,59 @@
     <p class="small">Decode ceiling = bandwidth ÷ (active-weight bytes + KV-cache bytes) per token. It's a theoretical upper bound: real speed is lower (compute, kernels, prompt processing). For MoE models only the active experts are read per token, which is why they're much faster than dense models of the same size. Verdict: <b>fits</b> ≤ 90% of usable memory, <b>tight</b> 90–100%, <b>won't fit</b> above. The 90% line is this tool's rule of thumb.</p>
   </section>
 
+  <section class="card wrapped" id="wrapped">
+    <h2>My Local AI Wrapped 🎁</h2>
+    <p class="small">Seven quick taps, then a share card. It uses the Mac and model you picked above (change them there, including any Hugging Face model id).</p>
+    <div class="quiz">
+      <div class="q"><span class="lbl">1 · Your Mac</span><div class="seg" role="radiogroup" aria-label="wMac"><label><input type="radio" name="wMac" value="calc" checked /><span>This Mac: <b id="wMacName">–</b></span></label><label><input type="radio" name="wMac" value="none" /><span>No Mac / PC / phone</span></label></div></div>
+      <div class="q"><span class="lbl">2 · Do you run local AI?</span><div class="seg" role="radiogroup" aria-label="wFreq"><label><input type="radio" name="wFreq" value="daily" checked /><span>Yes, daily</span></label><label><input type="radio" name="wFreq" value="sometimes" /><span>Sometimes</span></label><label><input type="radio" name="wFreq" value="never" /><span>Never, cloud only</span></label></div></div>
+      <div class="q"><span class="lbl">3 · Main use</span><div class="seg" role="radiogroup" aria-label="wUse"><label><input type="radio" name="wUse" value="coding" checked /><span>Coding</span></label><label><input type="radio" name="wUse" value="writing" /><span>Writing</span></label><label><input type="radio" name="wUse" value="video" /><span>Video / image</span></label><label><input type="radio" name="wUse" value="chat" /><span>Chat</span></label><label><input type="radio" name="wUse" value="agents" /><span>Agents</span></label></div></div>
+      <div class="q"><span class="lbl">4 · Runtime</span><div class="seg" role="radiogroup" aria-label="wRuntime"><label><input type="radio" name="wRuntime" value="mlx" checked /><span>MLX</span></label><label><input type="radio" name="wRuntime" value="ollama" /><span>Ollama</span></label><label><input type="radio" name="wRuntime" value="lmstudio" /><span>LM Studio</span></label><label><input type="radio" name="wRuntime" value="llamacpp" /><span>llama.cpp</span></label><label><input type="radio" name="wRuntime" value="none" /><span>None</span></label></div></div>
+      <div class="q"><span class="lbl">5 · Model</span><div class="small" id="wModelName">–</div><div class="hint">Pick it in the Model section above (curated list or any Hub id).</div></div>
+      <div class="grid">
+        <div><label for="wSpend">6 · Monthly cloud AI spend, USD (optional)</label><input id="wSpend" type="number" min="0" step="1" placeholder="e.g. 20" /></div>
+        <div><label for="wTps">7 · Measured tok/s (optional)</label><input id="wTps" type="number" min="0" step="0.1" placeholder="only if you measured it" /></div>
+        <div id="wNameBox"><label for="wName">Name / @handle on the card (optional)</label><input id="wName" type="text" maxlength="40" placeholder="e.g. Ada · @ada" /></div>
+      </div>
+    </div>
+
+    <details class="savings" id="savings">
+      <summary>💸 Savings estimate (optional): what would these tasks cost on a cloud API?</summary>
+      <div class="grid" style="margin-top:12px">
+        <div><label for="sModel">Compare with</label><select id="sModel"></select><div class="hint" id="sPriceSrc"></div></div>
+        <div id="sCustomBox" class="hidden"><label>Custom price, USD per 1M tokens</label><div class="row"><input id="sPin" type="number" min="0" step="0.01" placeholder="input" /><input id="sPout" type="number" min="0" step="0.01" placeholder="output" /></div></div>
+      </div>
+      <p class="small">Tick tasks and how often. Token counts per task are <b>assumptions</b>: edit them. Defaults use OpenAI's rule of thumb that <a href="https://platform.openai.com/docs/concepts" target="_blank" rel="noopener">1 token ≈ 4 characters ≈ 0.75 words</a>, and Gemini's <a href="https://ai.google.dev/gemini-api/docs/tokens" target="_blank" rel="noopener">263 tokens per second of video</a>. Hover a task for the reasoning.</p>
+      <div class="tbl"><table class="tasks"><thead><tr><th></th><th>Task</th><th>How often</th><th>Tokens in / out per task (assumed)</th><th>Cloud $/mo</th></tr></thead><tbody id="sTasks"></tbody></table></div>
+      <div class="grid" style="margin-top:12px">
+        <div><label class="check" style="margin-top:22px"><input type="checkbox" id="sSub" /> Count my monthly cloud spend (question 6) as savings</label></div>
+        <div><label for="sKwh">Electricity price, USD per kWh (optional)</label><input id="sKwh" type="number" min="0" step="0.01" placeholder="e.g. 0.20" /></div>
+        <div><label for="sWatts">Mac power while generating, W (optional)</label><input id="sWatts" type="number" min="0" step="1" placeholder="your measurement" /><div class="hint">No default: Apple doesn't publish a per-model AI-load figure. Measure it (e.g. with a wall meter).</div></div>
+        <div><label for="sHours">Hours of local AI per week (optional)</label><input id="sHours" type="number" min="0" step="0.5" placeholder="e.g. 5" /></div>
+      </div>
+      <div class="sumline" id="sSummary">Tick at least one task to see an estimate.</div>
+    </details>
+
+    <div class="cardout">
+      <div class="row" style="margin:14px 0 10px">
+        <div class="seg" role="radiogroup" aria-label="Card format"><label><input type="radio" name="wFmt" value="story" checked /><span>Stories 1080×1920</span></label><label><input type="radio" name="wFmt" value="wide" /><span>X / LinkedIn 1200×675</span></label></div>
+      </div>
+      <div class="canvaswrap"><canvas id="wCanvas" width="1080" height="1920" aria-label="Your Local AI Wrapped card"></canvas></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="wDownload" type="button">Download PNG</button>
+        <button class="btn ghost" id="wCopyImg" type="button">Copy image</button>
+        <a class="btn ghost" id="wX" target="_blank" rel="noopener" href="#">Post on X</a>
+        <a class="btn ghost" id="wLinkedIn" target="_blank" rel="noopener" href="#">LinkedIn</a>
+        <button class="btn ghost" id="wCopyLi" type="button">Copy LinkedIn text</button>
+        <a class="btn ghost" id="wReddit" target="_blank" rel="noopener" href="#">Reddit</a>
+      </div>
+      <div class="hint" id="wMsg" role="status">X and LinkedIn can't attach an image from a link: download the PNG (or copy it) and attach it to your post.</div>
+      <details style="margin-top:10px"><summary class="small">Preview the post text</summary><pre class="posttext" id="wXText"></pre></details>
+      <details style="margin-top:6px"><summary class="small">How labels work</summary><ol class="small" id="wRules"></ol>
+        <p class="small">Rank pills ("faster than N% of … users") only appear when the leaderboard has at least 10 real results for the same Mac and model. Until then they're hidden.</p></details>
+    </div>
+  </section>
+
   <section class="card">
     <h2>Tested on a real M5 Max, 36 GB</h2>
     <p class="small">M5 Max with 36 GB of unified memory. Apple only pairs 36 GB with the 32-core-GPU M5 Max (460GB/s, per Apple's MacBook Pro and Mac Studio specs). Sizes are what was observed on disk. No tokens/s measurements were taken, so none are shown.</p>
@@ -171,5 +226,8 @@
 <script src="hub.js"></script>
 <script src="auth.js"></script>
 <script src="ui.js"></script>
+<script src="wrapped.js"></script>
+<script src="card.js"></script>
+<script src="wrapped-ui.js"></script>
 </body>
 </html>

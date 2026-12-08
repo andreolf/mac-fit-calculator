@@ -12,6 +12,7 @@
   const H = window.MacFitHub, AUTH = window.MacFitAuth;
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   let hubModel = null; // last model loaded from the Hub
+  let lastCalc = null;  // snapshot of the latest estimate, read by the Wrapped card
   const BUILTINS = {}; M.MODELS.filter((m) => m.src).forEach((m) => (BUILTINS[m.src.replace("https://huggingface.co/", "").toLowerCase()] = m));
   M.QUANTS.forEach((q) => opt($("quant"), q.id, q.name));
   CTX.forEach((c) => opt($("ctx"), c, c >= 1024 ? (c / 1024) + "K" : c));
@@ -33,7 +34,7 @@
     syncBandwidth(); calc();
   }
 
-  function calc() { calcInner(); if (typeof updateHash === "function") updateHash(); }
+  function calc() { calcInner(); if (typeof updateHash === "function") updateHash(); document.dispatchEvent(new CustomEvent("macfit:calc")); }
   function calcInner() {
     $("ramCustom").classList.toggle("hidden", $("ram").value !== "custom");
     $("bpwCustom").classList.toggle("hidden", $("quant").value !== "custom");
@@ -72,9 +73,13 @@
     const v = $("verdict");
     if (!ready) {
       v.className = "verdict unknown"; v.innerHTML = "<b>Fill in the fields</b>Pick a Mac and a model to get an estimate.";
-      ["kW", "kKv", "kU", "kH", "kT"].forEach((k) => ($(k).textContent = "–")); $("bar").innerHTML = ""; $("bestBody").textContent = "–"; $("cmdBody").innerHTML = ""; return;
+      ["kW", "kKv", "kU", "kH", "kT"].forEach((k) => ($(k).textContent = "–")); $("bar").innerHTML = ""; $("bestBody").textContent = "–"; $("cmdBody").innerHTML = ""; lastCalc = null; return;
     }
     const r = M.estimate({ ramGB: ram, bwGBs: bw, usablePct: pct, total, active, bpw, attn, ctx, kvBytesPerElem: +$("kvq").value, overheadGB: +$("ovh").value || 0 });
+    const cm = isHub ? null : m;
+    lastCalc = { chip: chip(), ramGB: ram, bw, pct, ctx, kvq: +$("kvq").value, ovh: +$("ovh").value || 0, total, active, attn, bpw, est: r,
+      quantName: q.bpw == null ? bpw + " bpw" : q.name,
+      modelName: isHub ? (hubModel && hubModel.id) : cm && cm.custom ? "Custom model" : cm && cm.name, modelId: isHub ? hubModel && hubModel.id : cm && cm.src ? cm.src.replace("https://huggingface.co/", "") : null };
     const label = { fits: "Fits", tight: "Tight", nofit: "Won't fit" }[r.verdict];
     const desc = { fits: "Uses " + Math.round(r.ratio * 100) + "% of the estimated GPU-usable memory.",
       tight: "Uses " + Math.round(r.ratio * 100) + "% of the estimated GPU-usable memory: close the other apps, shorten the context, or drop a quant level.",
@@ -293,6 +298,7 @@
       $("userName").title = "@" + s.user.username;
     }
     $("signinBtn").disabled = !avail; $("signinBtn").title = avail ? "" : "Sign-in works on the live Hugging Face Space";
+    document.dispatchEvent(new CustomEvent("macfit:auth"));
     $("prBtn").disabled = !s; $("prBtn").textContent = s ? "Open pull request on Hugging Face as @" + s.user.username : "Sign in to open a pull request on Hugging Face";
   }
   $("signinBtn").addEventListener("click", async () => {
@@ -342,9 +348,10 @@
   }
 
   window.addEventListener("hashchange", () => { if (setState(hashToState(location.hash))) calc(); });
-  window.MacFitUI = { getState, setState, stateToHash, hashToState, issueUrl, describe, currentEntry, refreshAuthUI, get hubModel() { return hubModel; } };
+  window.MacFitUI = { getState, setState, stateToHash, hashToState, issueUrl, describe, currentEntry, refreshAuthUI, get hubModel() { return hubModel; }, get lastCalc() { return lastCalc; }, get lbRows() { return lbRows; }, session: () => AUTH.getSession() };
 
   syncBandwidth();
+  window.MacFitSharedCard = /(^#|&)card=1(&|$)/.test(location.hash);
   const fromHash = hashToState(location.hash);
   if (Object.keys(fromHash).length) setState(fromHash);
   calc(); renderSaved(); loadCommunity(); initAuth();
