@@ -79,13 +79,25 @@ An array of objects. Every field is optional except `chip`, `ram_gb`, `model`, `
 
 (The values above only show the types; they aren't a real result. The file ships as an empty array.)
 
-## My Local AI Wrapped (share card)
+## My 2026 in AI, Wrapped (share card)
 
-A short quiz (Mac, how often you use local AI, main use, runtime, model, plus optional cloud spend and measured tok/s) builds a 1080x1920 or 1200x675 PNG, drawn on a canvas with system fonts. It has three paths:
+A year-in-review share card in the style of Spotify/X Wrapped. You get a 1080x1920 or 1200x675 PNG, drawn on a canvas with system fonts, headlined "MY 2026 IN AI, WRAPPED." with a 2026 badge. The year comes from one constant, `YEAR` in `wrapped.js`; change it to roll the page copy, card, share texts and file names to 2027.
+
+**Your year** (everything is user-entered, nothing is inferred; unanswered items are left off):
+
+- Models or assistants you used most this year: up to 3, local or cloud, plus an "other" field. They're shown in the order you tapped them.
+- Your top AI task.
+- Roughly how often you used AI.
+- Your year in AI in one word.
+- The first local model you ran (optional).
+
+**Your setup** (from the calculator): Mac, how often you run local AI, main use, runtime, model, plus optional cloud spend and measured tok/s. There are three paths:
 
 - **Local:** your measured tok/s (or the verdict), model, quant, memory left and the biggest model you can run.
 - **Cloud only, with a Mac:** "Your <Mac> could run <best model> free and offline". The "$X/mo" line only shows if you typed a spend.
 - **No Mac:** the smallest current Mac config that fits the model. No prices are shown because none are sourced.
+
+The card shows the archetype, your year answers (top models, top task, one word, how often, first local model), the Mac and fit stats, and the savings estimate, always labelled as an estimate.
 
 **Labels:** fixed rules, and the first match wins. The full list with subtitles is in the "How labels work" note on the page and in `wrapped.js` (`RULES`). In order:
 
@@ -111,7 +123,7 @@ A short quiz (Mac, how often you use local AI, main use, runtime, model, plus op
 - **Local** costs $0 in API fees. Electricity only counts if you enter a kWh price and watts. There's no default for watts because Apple publishes no AI-load figure.
 - **The card line** appears only when the inputs are set, and is always labelled as an estimate.
 
-**Sharing:** download or copy the PNG; X, LinkedIn and Reddit links come prefilled. You still attach the image yourself, because those sites can't take it from a link. The shared link restores your setup and asks the visitor to make their own card.
+**Sharing:** download or copy the PNG; X, LinkedIn and Reddit links come prefilled, all framed as "my 2026 in AI, wrapped". There are no hashtags, the X post uses the "> " line format, and the post is kept within X's 280-character count by dropping the least important lines first. You still attach the image yourself, because those sites can't take it from a link. The shared link restores your setup and asks the visitor to make their own card.
 
 ## Data sources
 
@@ -125,9 +137,9 @@ A short quiz (Mac, how often you use local AI, main use, runtime, model, plus op
 ```sh
 python3 -m http.server 8765   # then open http://localhost:8765 (sign-in only works on the live Space)
 node tests/unit.test.js        # PR payload, config parsing, best fit, GGUF grouping
-node tests/wrapped.test.js     # Wrapped: paths, label rules, prices, savings, share texts
+node tests/wrapped.test.js     # Wrapped: year answers, paths, label rules, prices, savings, share texts
 python3 tests/e2e.py           # Playwright: UI, Hub autofill, share/save, leaderboard, mocked OAuth + PR
-python3 tests/wrapped_e2e.py   # Playwright: all three card paths, both formats, mobile
+python3 tests/wrapped_e2e.py   # Playwright: year quiz, all three card paths, both formats, mobile
 ```
 
 ## Licence

@@ -1,4 +1,4 @@
-/* "My Local AI Wrapped": pure logic (paths, labels, savings, share texts). No DOM; exported for Node tests.
+/* "My <YEAR> in AI, Wrapped": pure logic (paths, labels, savings, share texts). No DOM; exported for Node tests.
  *
  * API PRICES (USD per 1M tokens, standard tier, short context; read 2026-12-07):
  *   OpenAI gpt-6.2-astra $8 in / $40 out, gpt-6.2-sol $2 / $10 ...... https://platform.openai.com/docs/pricing
@@ -15,6 +15,32 @@
   const SPACE_URL = "https://huggingface.co/spaces/andreolf/mac-fit-calculator";
   const SPACE_SHORT = "huggingface.co/spaces/andreolf/mac-fit-calculator";
   const READ = "2026-12-07";
+  /* The Wrapped year. Change this one constant to roll the feature to 2027 (page copy, card, share texts and file names follow it). */
+  const YEAR = 2026;
+
+  /* Year-in-review quiz options. Everything on the card comes from what the user picks or types; nothing is inferred. */
+  const YEAR_MODELS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Cursor", "Perplexity", "Meta AI", "Le Chat", "DeepSeek", "Qwen", "Llama", "Gemma", "gpt-oss"];
+  const MAX_YEAR_MODELS = 3;
+  const YEAR_TASKS = [["coding", "Coding"], ["writing", "Writing"], ["research", "Research"], ["email", "Email + Slack"], ["summaries", "Summaries"], ["brainstorm", "Brainstorming"],
+    ["learning", "Learning"], ["images", "Images / video"], ["agents", "Agents"], ["translate", "Translation"]];
+  const YEAR_FREQ = { daily: "every day", weekly: "a few times a week", monthly: "a few times a month", rarely: "rarely" };
+  const YEAR_WORDS = ["shipped", "cooked", "locked in", "vibe-coded", "curious", "automated", "overwhelmed", "hallucinated", "learning", "skeptical"];
+  /* Normalise the year answers: dedupe, cap at 3 models, trim free text. Missing answers stay null and are simply left off the card. */
+  function yearSummary(y) {
+    y = y || {};
+    const seen = new Set(), models = [];
+    (y.models || []).forEach((m) => { const t = String(m || "").trim().slice(0, 24); if (t && !seen.has(t.toLowerCase()) && models.length < MAX_YEAR_MODELS) { seen.add(t.toLowerCase()); models.push(t); } });
+    const task = (YEAR_TASKS.find((t) => t[0] === y.task) || [])[1] || null;
+    const first = String(y.first || "").trim().slice(0, 32) || null;
+    return { models, task, freq: YEAR_FREQ[y.freq] || null, first, word: YEAR_WORDS.includes(y.word) ? y.word : null };
+  }
+  /* X's weighted length: URLs count 23, emoji and other astral/CJK characters count 2. */
+  function xLength(text) {
+    let n = 0; const t = String(text).replace(/https?:\/\/\S+/g, (u) => { n += 23; return ""; });
+    for (const ch of t) { const cp = ch.codePointAt(0); n += cp > 0x10ff ? 2 : 1; }
+    return n;
+  }
+  const X_LIMIT = 280;
 
   const PRICES = [
     { id: "claude-sonnet-5.5", name: "Claude Sonnet 5.5", vendor: "Anthropic", in: 2, out: 10, src: "https://docs.claude.com/en/docs/about-claude/pricing" },
@@ -162,63 +188,78 @@
   const shortModel = (name) => String(name || "").replace(/ \(.*\)$/, "").replace(/^.*\//, "");
   const gb = (bytes) => (bytes / 2 ** 30).toFixed(bytes / 2 ** 30 < 10 ? 1 : 0);
   const money = (x) => "$" + (x >= 100 ? Math.round(x).toLocaleString("en-US") : x >= 10 ? x.toFixed(0) : x.toFixed(2));
+  const chip = (n) => String(n).replace(/ \(.*\)$/, "");
   const RUNTIME_TAG = { ollama: "@ollama", lmstudio: "@lmstudio" };
   const RUNTIME_NAME = { mlx: "MLX", ollama: "Ollama", lmstudio: "LM Studio", llamacpp: "llama.cpp", none: "none" };
 
   /* inp: { q, path, label, mac:{name, ramGB}, model:{name, quant, verdict, headroomBytes, needBytes, usableBytes, ctx}, tps,
    *        best (cloud), cheapest (nomac), biggestDense, savings, zeroLine, rank, user, shareUrl } */
   function xText(c) {
-    const L = [], tail = [];
+    const yr = c.year || yearSummary(), Y = "my " + YEAR + " in AI, wrapped";
     const runtime = c.q.runtime && c.q.runtime !== "none" ? (RUNTIME_TAG[c.q.runtime] || RUNTIME_NAME[c.q.runtime]) : null;
     const save = c.savings && c.savings.total > 0 ? (c.path === "nomac" ? "> a mac could save me ~" : "> could save ~") + money(c.savings.total) + "/mo" + (c.savings.names && c.savings.names.length ? " on " + c.savings.names.join(" + ") : "") + " (estimate)" : null;
+    const L = []; // [priority, line]: lower priority is dropped first if the post is over X's 280 limit
+    const add = (p, line) => { if (line) L.push([p, line]); };
     let hook, end;
+    add(9, "> archetype: " + c.label.label);
+    if (yr.models.length) add(8, "> top models: " + yr.models.join(", "));
+    if (yr.task) add(2, "> top task: " + yr.task.toLowerCase());
     if (c.path === "local") {
       const m = c.model, fits = m.verdict !== "nofit";
       if (!fits) {
-        hook = "my " + c.mac.ramGB + " GB mac can't run " + shortModel(m.name) + " 💀";
+        hook = Y + ": my " + c.mac.ramGB + " GB mac can't run " + shortModel(m.name) + " 💀";
+        add(7, "> " + chip(c.mac.name) + ", " + c.mac.ramGB + " GB, needs " + gb(m.needBytes - m.usableBytes) + " GB more");
         end = "how much ram do you actually need?";
       } else {
-        hook = c.tps > 0 ? "my mac just ran " + shortModel(m.name) + " locally at " + c.tps + " tok/s 👀" : "my mac can run " + shortModel(m.name) + " locally 👀";
+        hook = Y + " 🎁";
+        add(10, "> " + chip(c.mac.name) + ", " + c.mac.ramGB + " GB: " + shortModel(m.name) + " (" + shortQuant(m.quant) + ")" + (c.tps > 0 ? " at " + c.tps + " tok/s" : ", fits with " + gb(m.headroomBytes) + " GB left"));
+        if (c.zeroLine) add(4, "> " + c.zeroLine);
         end = "can your mac beat this?";
       }
-      L.push("> mac: " + c.mac.name + ", " + c.mac.ramGB + " GB", "> model: " + shortModel(m.name) + " (" + shortQuant(m.quant) + ")",
-        fits ? "> fits: yes, " + gb(m.headroomBytes) + " GB left" : "> fits: no, needs " + gb(m.needBytes - m.usableBytes) + " GB more");
-      if (runtime) L.push("> runtime: " + runtime);
-      if (fits) L.push("> no cloud, no api bill");
-      if (c.zeroLine && fits) L.push("> " + c.zeroLine);
-      if (save && fits) L.push(save);
+      if (runtime) add(5, "> runtime: " + runtime);
+      if (save && fits) add(3, save);
     } else if (c.path === "cloud") {
-      hook = "I'm a " + c.label.label + " apparently ☁️";
-      L.push("> mac: " + c.mac.name + ", " + c.mac.ramGB + " GB");
-      if (c.best) L.push("> could run: " + shortModel(c.best.model.name) + " (" + shortQuant(c.best.quant.name) + ") free + offline", "> fits: yes, " + gb(c.best.est.headroom) + " GB left");
-      else L.push("> could run: nothing from the list yet at this context");
-      if (c.q.spend > 0) L.push("> paying " + money(+c.q.spend) + "/mo for what my mac could do");
-      if (save) L.push(save);
+      hook = Y + ": I'm a " + c.label.label + " apparently ☁️";
+      L.shift(); // the label is already in the hook
+      add(10, c.best ? "> my " + chip(c.mac.name) + " could run " + shortModel(c.best.model.name) + " (" + shortQuant(c.best.quant.name) + ") free + offline" : "> my " + chip(c.mac.name) + " is waiting for a model that fits");
+      if (c.q.spend > 0) add(9, "> paying " + money(+c.q.spend) + "/mo for what my mac could do");
+      if (save) add(6, save);
       end = "should i switch to local?";
     } else {
-      hook = "I'm a " + c.label.label + " apparently 🛒";
-      L.push("> want to run: " + shortModel(c.model.name));
-      if (c.cheapest) L.push("> smallest mac that fits: " + c.cheapest.chip.name + ", " + c.cheapest.ram + " GB", "> quant: " + shortQuant(c.cheapest.quant.name) + ", " + gb(c.cheapest.est.headroom) + " GB left");
-      else L.push("> smallest mac that fits: none of the current configs at this context");
-      if (save) L.push(save);
+      hook = Y + ": I'm a " + c.label.label + " apparently 🛒";
+      L.shift();
+      add(10, c.cheapest ? "> smallest mac for " + shortModel(c.model.name) + ": " + chip(c.cheapest.chip.name) + ", " + c.cheapest.ram + " GB" : "> no current mac fits " + shortModel(c.model.name) + " at this context");
+      if (save) add(6, save);
       end = "which mac should i get?";
     }
-    tail.push("checked with @francescoswiss's mac fit calculator on @huggingface", c.shareUrl || SPACE_URL);
-    return [hook, "", ...L, "", end, "", ...tail].join("\n");
+    if (yr.word) add(6, "> " + YEAR + " in one word: " + yr.word);
+    if (yr.first) add(1, "> first local model: " + yr.first);
+    const tail = ["get your " + YEAR + " AI wrapped on @huggingface", c.shareUrl || SPACE_URL];
+    const build = (keep) => [hook, "", ...L.filter((x) => keep.includes(x)).map((x) => x[1]), "", end, "", ...tail].join("\n");
+    let keep = L.slice();
+    while (xLength(build(keep)) > X_LIMIT && keep.length > 1) { const low = keep.reduce((a, x) => (x[0] < a[0] ? x : a)); keep = keep.filter((x) => x !== low); }
+    return build(keep);
   }
   function linkedinText(c) {
+    const yr = c.year || yearSummary(), url = c.shareUrl || SPACE_URL;
+    const intro = "My " + YEAR + " in AI, wrapped." + (yr.models.length ? " The models I used most: " + yr.models.join(", ") + "." : "") + (yr.task ? " Top task: " + yr.task.toLowerCase() + "." : "") +
+      (yr.word ? " " + YEAR + " in one word: " + yr.word + "." : "") + "\n\n";
+    let body;
     if (c.path === "local") {
       const m = c.model, fits = m.verdict !== "nofit";
-      if (!fits) return "I checked whether my " + c.mac.name + " with " + c.mac.ramGB + " GB can run " + shortModel(m.name) + " locally. It can't: it needs about " + gb(m.needBytes - m.usableBytes) + " GB more. Useful reality check before buying RAM.\n\nCheck your own Mac: " + (c.shareUrl || SPACE_URL);
-      return "I've been running " + shortModel(m.name) + " (" + shortQuant(m.quant) + ") locally on my " + c.mac.name + " with " + c.mac.ramGB + " GB" + (c.tps > 0 ? ", at " + c.tps + " tokens per second" : "") + ". It fits with " + gb(m.headroomBytes) + " GB to spare: no cloud, no API bill." +
-        (c.savings && c.savings.total > 0 ? " By my own estimate that's about " + money(c.savings.total) + "/month I don't spend on " + (c.savings.names || []).join(" and ") + "." : "") + "\n\nCheck what your Mac can run: " + (c.shareUrl || SPACE_URL);
-    }
-    if (c.path === "cloud") return "Apparently I'm a " + c.label.label.toLowerCase() + ": I use cloud AI only, but my " + c.mac.name + " with " + c.mac.ramGB + " GB could run " + (c.best ? shortModel(c.best.model.name) + " (" + shortQuant(c.best.quant.name) + ")" : "a local model") + " for free, offline." +
-      (c.savings && c.savings.total > 0 ? " My rough estimate: about " + money(c.savings.total) + "/month in API costs." : "") + "\n\nCheck your own Mac: " + (c.shareUrl || SPACE_URL);
-    return "I want to run " + shortModel(c.model.name) + " locally. The smallest current Mac that fits it: " + (c.cheapest ? c.cheapest.chip.name + " with " + c.cheapest.ram + " GB (" + shortQuant(c.cheapest.quant.name) + ")" : "none of today's configs at this context") + ".\n\nWork out yours: " + (c.shareUrl || SPACE_URL);
+      if (!fits) body = "I also checked whether my " + c.mac.name + " with " + c.mac.ramGB + " GB can run " + shortModel(m.name) + " locally. It can't: it needs about " + gb(m.needBytes - m.usableBytes) + " GB more. Useful reality check before buying RAM.\n\nCheck your own Mac: " + url;
+      else body = "I've been running " + shortModel(m.name) + " (" + shortQuant(m.quant) + ") locally on my " + c.mac.name + " with " + c.mac.ramGB + " GB" + (c.tps > 0 ? ", at " + c.tps + " tokens per second" : "") + ". It fits with " + gb(m.headroomBytes) + " GB to spare: no cloud, no API bill." +
+        (c.savings && c.savings.total > 0 ? " By my own estimate that's about " + money(c.savings.total) + "/month I don't spend on " + (c.savings.names || []).join(" and ") + "." : "") + "\n\nMake your own " + YEAR + " AI wrapped: " + url;
+    } else if (c.path === "cloud") body = "Apparently I'm a " + c.label.label.toLowerCase() + ": I use cloud AI only, but my " + c.mac.name + " with " + c.mac.ramGB + " GB could run " + (c.best ? shortModel(c.best.model.name) + " (" + shortQuant(c.best.quant.name) + ")" : "a local model") + " for free, offline." +
+      (c.savings && c.savings.total > 0 ? " My rough estimate: about " + money(c.savings.total) + "/month in API costs." : "") + "\n\nMake your own " + YEAR + " AI wrapped: " + url;
+    else body = "I want to run " + shortModel(c.model.name) + " locally. The smallest current Mac that fits it: " + (c.cheapest ? c.cheapest.chip.name + " with " + c.cheapest.ram + " GB (" + shortQuant(c.cheapest.quant.name) + ")" : "none of today's configs at this context") + ".\n\nMake your own " + YEAR + " AI wrapped: " + url;
+    return intro + body;
   }
   function redditTitle(c) {
-    const chipShort = (n) => String(n).replace(/ \(.*\)$/, "");
+    return "[" + YEAR + " wrapped] " + redditBase(c);
+  }
+  function redditBase(c) {
+    const chipShort = chip;
     if (c.path === "local") {
       const m = c.model, base = chipShort(c.mac.name) + " " + c.mac.ramGB + "GB: " + shortModel(m.name) + " " + shortQuant(m.quant).replace(/^MLX /, "");
       if (m.verdict === "nofit") return base + " doesn't fit (needs ~" + gb(m.needBytes - m.usableBytes) + " GB more)";
@@ -239,12 +280,18 @@
 
   /* View model for the canvas card. stats: up to 8 [label, value]; pills: lime rank/verdict pills; lines: extra lines. */
   function cardView(c) {
-    const v = { label: c.label.label, subtitle: c.label.subtitle, stats: [], pills: [], lines: [] };
+    const v = { label: c.label.label, subtitle: c.label.subtitle, stats: [], pills: [], lines: [], badge: String(YEAR), year: [] };
+    const yr = c.year || yearSummary();
+    if (yr.models.length) v.year.push(["TOP MODELS OF " + YEAR, yr.models.join(" · ")]);
+    if (yr.task) v.year.push(["TOP TASK", yr.task]);
+    if (yr.word) v.year.push([YEAR + " IN ONE WORD", yr.word]);
+    if (yr.freq) v.year.push(["USED AI", yr.freq]);
+    if (yr.first) v.year.push(["FIRST LOCAL MODEL", yr.first]);
     const fmtB = (p) => "~" + Math.floor(p / 1e9) + "B params";
     const use = { coding: "Coding", writing: "Writing", video: "Video / image", chat: "Chat", agents: "Agents" }[c.q.use] || "–";
     if (c.path === "local") {
       const m = c.model, fits = m.verdict !== "nofit";
-      v.title = ["MY MAC,", "WRAPPED."];
+      v.title = ["MY " + YEAR + " IN AI,", "WRAPPED."];
       v.hero = c.tps > 0 ? c.tps + " tok/s" : fits ? (m.verdict === "tight" ? "FITS (TIGHT)" : "IT FITS") : "DOESN'T FIT";
       v.heroSub = c.tps > 0 ? "measured locally on " + shortModel(m.name) : shortModel(m.name) + " on " + c.mac.ramGB + " GB";
       v.stats = [["MAC", c.mac.name.replace(/ \(.*\)$/, "") + " · " + c.mac.ramGB + " GB"], ["MODEL", shortModel(m.name)], ["QUANT", shortQuant(m.quant)],
@@ -255,7 +302,7 @@
       if (c.zeroLine && fits) v.lines.push(c.zeroLine);
       v.cta = fits ? "Can your Mac beat this?" : "How much RAM do you actually need?";
     } else if (c.path === "cloud") {
-      v.title = ["MY AI,", "WRAPPED."];
+      v.title = ["MY " + YEAR + " IN AI,", "WRAPPED."];
       v.hero = c.best ? "Your " + c.mac.name.replace(/ \(.*\)$/, "") + " could run " + shortModel(c.best.model.name) : "Your Mac is waiting";
       v.heroSub = c.best ? "free and offline, at " + shortQuant(c.best.quant.name) : "nothing from the list fits at this context yet";
       v.stats = [["MAC", c.mac.name.replace(/ \(.*\)$/, "") + " · " + c.mac.ramGB + " GB"], ["COULD RUN", c.best ? shortModel(c.best.model.name) : "–"], ["QUANT", c.best ? shortQuant(c.best.quant.name) : "–"],
@@ -264,7 +311,7 @@
       if (c.q.spend > 0) v.lines.push("You pay " + money(+c.q.spend) + "/mo for what your Mac could do.");
       v.cta = "Should you switch to local?";
     } else {
-      v.title = ["MY DREAM MAC,", "WRAPPED."];
+      v.title = ["MY " + YEAR + " IN AI,", "WRAPPED."];
       v.hero = c.cheapest ? c.cheapest.chip.name.replace(/ \(.*\)$/, "") + " · " + c.cheapest.ram + " GB" : "No current Mac fits";
       v.heroSub = "smallest current Mac that runs " + shortModel(c.model.name);
       v.stats = [["WANTS TO RUN", shortModel(c.model.name)], ["SMALLEST MAC", c.cheapest ? c.cheapest.chip.name.replace(/ \(.*\)$/, "") : "–"], ["MEMORY", c.cheapest ? c.cheapest.ram + " GB" : "–"],
@@ -276,7 +323,7 @@
     return v;
   }
 
-  const api = { cardView, SPACE_URL, SPACE_SHORT, READ, PRICES, priceFor, TASKS, taskCosts, electricity, savings, choosePath, LABELS, RULES, labelFor, ladder, biggestDense4bit, bestCurated, cheapestMac,
+  const api = { cardView, YEAR, YEAR_MODELS, MAX_YEAR_MODELS, YEAR_TASKS, YEAR_FREQ, YEAR_WORDS, yearSummary, xLength, X_LIMIT, SPACE_URL, SPACE_SHORT, READ, PRICES, priceFor, TASKS, taskCosts, electricity, savings, choosePath, LABELS, RULES, labelFor, ladder, biggestDense4bit, bestCurated, cheapestMac,
     MIN_BUCKET, rankPill, xText, linkedinText, redditTitle, shareLinks, shortModel, shortQuant, gb, money, RUNTIME_NAME };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.MacFitWrapped = api;
 })(typeof window !== "undefined" ? window : globalThis);

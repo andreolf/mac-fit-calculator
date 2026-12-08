@@ -1,4 +1,4 @@
-/* Canvas renderer for the Local AI Wrapped card. System fonts only, no external assets. */
+/* Canvas renderer for the "My <YEAR> in AI, Wrapped" card. System fonts only, no external assets. */
 (function (root) {
   "use strict";
   const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -67,38 +67,65 @@
     ctx.fillStyle = C.text; ctx.font = font(24 * s, 600);
     if (lw + pw <= w) {
       ctx.fillText(lead, x, y); pill(ctx, x + lw, y - 24 * s * 1.12, url, 24 * s, C.lime, C.ink);
-      ctx.fillStyle = C.muted; ctx.font = font(20 * s, 600); ctx.fillText("by @francescoswiss", x, y + 44 * s);
     } else { // not enough room: pill on its own line
       ctx.fillText(lead.trim(), x, y - 40 * s);
       let px = 24 * s; ctx.font = font(px, 800, true); while (ctx.measureText(url).width + px * 1.1 > w && px > 10) { px -= 1; ctx.font = font(px, 800, true); }
       pill(ctx, x, y - 26 * s, url, px, C.lime, C.ink);
-      ctx.fillStyle = C.muted; ctx.font = font(20 * s, 600); ctx.fillText("by @francescoswiss", x, y + 40 * s);
     }
+  }
+  function badgeRow(ctx, x, y, v, px) {
+    const w = pill(ctx, x, y, v.badge || "", px * 1.25, C.lime, C.ink);
+    pill(ctx, x + w + px * 0.5, y + px * 0.12, "AI · WRAPPED", px, "rgba(0,0,0,0.6)", C.text);
+  }
+  function watermark(ctx, text, x, y, px) {
+    ctx.save(); ctx.font = font(px, 900, true); ctx.textAlign = "right"; ctx.strokeStyle = "rgba(198,255,61,0.10)"; ctx.lineWidth = Math.max(2, px / 90);
+    ctx.strokeText(text, x, y); ctx.restore();
+  }
+  /* "Your year" block: a tinted box with the user's own year answers. First row (top models) is full width. */
+  function yearBox(ctx, x, y, w, rows, s, rowH) {
+    if (!rows.length) return 0;
+    const pad = 26 * s, full = rows[0][0].startsWith("TOP MODELS") ? [rows[0]] : [], rest = full.length ? rows.slice(1) : rows;
+    const h = pad * 2 + full.length * rowH + Math.ceil(rest.length / 2) * rowH - 10 * s;
+    ctx.fillStyle = "rgba(198,255,61,0.07)"; rr(ctx, x, y, w, h, 26 * s); ctx.fill(); ctx.strokeStyle = "rgba(198,255,61,0.35)"; ctx.lineWidth = 2; ctx.stroke();
+    let yy = y + pad - 6 * s;
+    if (full.length) {
+      ctx.fillStyle = C.limeDim; ctx.font = font(22 * s, 800); ctx.fillText(full[0][0], x + pad, yy + 24 * s);
+      ctx.fillStyle = C.lime; fit(ctx, full[0][1], w - 2 * pad, 44 * s, 900, true, 18 * s); ctx.fillText(full[0][1], x + pad, yy + 72 * s); yy += rowH;
+    }
+    grid(ctx, x + pad, yy, w - 2 * pad, rest, s, 2, rowH);
+    return h;
   }
   function drawStory(ctx, v, user) {
     const W = 1080, H = 1920, s = 1, M = 70;
     background(ctx, W, H);
-    pill(ctx, M, 90, "LOCAL AI · WRAPPED", 30, "rgba(0,0,0,0.6)", C.text);
-    ctx.fillStyle = C.text; fit(ctx, v.title[0], W - 2 * M, 112, 900, true); ctx.fillText(v.title[0], M, 300);
-    ctx.fillStyle = C.lime; fit(ctx, v.title[1], W - 2 * M, 112, 900, true); ctx.fillText(v.title[1], M, 420);
-    const px = 60, py = 500, pw = W - 2 * px, ph = 1320;
+    watermark(ctx, v.badge || "", W - 30, 400, 330);
+    badgeRow(ctx, M, 70, v, 30);
+    ctx.fillStyle = C.text; fit(ctx, v.title[0], W - 2 * M, 108, 900, true); ctx.fillText(v.title[0], M, 262);
+    ctx.fillStyle = C.lime; fit(ctx, v.title[1], W - 2 * M, 108, 900, true); ctx.fillText(v.title[1], M, 376);
+    const px = 60, py = 436, pw = W - 2 * px, ph = 1420;
     ctx.fillStyle = "rgba(198,255,61,0.9)"; rr(ctx, px + 14, py + 16, pw, ph, 44); ctx.fill();
     ctx.fillStyle = C.panel; rr(ctx, px, py, pw, ph, 44); ctx.fill(); ctx.strokeStyle = C.border; ctx.lineWidth = 2; ctx.stroke();
-    const ix = px + 56, iw = pw - 112; let y = py + 60;
+    const ix = px + 56, iw = pw - 112; let y = py + 52;
     y += header(ctx, ix, y, iw, s, user);
-    ctx.fillStyle = C.text; fit(ctx, v.label, iw, 96, 900, true, 40); ctx.fillText(v.label, ix, y + 80); y += 104;
+    ctx.fillStyle = C.text; fit(ctx, v.label, iw, 96, 900, true, 40); ctx.fillText(v.label, ix, y + 80); y += 100;
     ctx.fillStyle = C.muted; ctx.font = font(30, 500, true); wrap(ctx, v.subtitle, iw).slice(0, 2).forEach((l) => { ctx.fillText(l, ix, y + 30); y += 40; });
-    y += 18;
-    ctx.fillStyle = C.lime; ctx.font = font(64, 900, true); const heroLines = wrap(ctx, v.hero, iw);
-    if (heroLines.length > 2) fit(ctx, v.hero, iw, 64, 900, true, 34);
-    wrap(ctx, v.hero, iw).slice(0, 2).forEach((l) => { ctx.fillText(l, ix, y + 62); y += 74; });
-    ctx.fillStyle = C.text; ctx.font = font(28, 600); ctx.fillText(v.heroSub, ix, y + 34); y += 62;
-    ctx.strokeStyle = C.border; ctx.beginPath(); ctx.moveTo(ix, y); ctx.lineTo(ix + iw, y); ctx.stroke(); y += 26;
-    y += grid(ctx, ix, y, iw, v.stats.slice(0, 8), s, 2, 108);
+    y += 22;
+    y += yearBox(ctx, ix, y, iw, v.year || [], s, 92); if ((v.year || []).length) y += 30;
+    ctx.fillStyle = C.lime; ctx.font = font(60, 900, true);
+    if (wrap(ctx, v.hero, iw).length > 2) fit(ctx, v.hero, iw, 60, 900, true, 34);
+    wrap(ctx, v.hero, iw).slice(0, 2).forEach((l) => { ctx.fillText(l, ix, y + 58); y += 68; });
+    ctx.fillStyle = C.text; fit(ctx, v.heroSub, iw, 28, 600, false, 18); ctx.fillText(v.heroSub, ix, y + 30); y += 54;
+    ctx.strokeStyle = C.border; ctx.beginPath(); ctx.moveTo(ix, y); ctx.lineTo(ix + iw, y); ctx.stroke(); y += 22;
+    // measure the bottom lines first so the stats grid only uses the room that's left
+    const fy = py + ph - 110;
+    ctx.font = font(28, 700, true);
+    const lines = []; v.lines.slice(0, 2).forEach((l) => wrap(ctx, l, iw).slice(0, 2).forEach((w, i, arr) => lines.push([w, i === arr.length - 1])));
+    const linesH = lines.length * 38 + Math.min(2, v.lines.length) * 6 + (v.pills.length ? 76 : 0);
+    const rowH = 100, maxRows = Math.max(1, Math.floor((fy - 70 - linesH - y) / rowH));
+    y += grid(ctx, ix, y, iw, v.stats.slice(0, Math.min(8, maxRows * 2)), s, 2, rowH);
     let pxp = ix; v.pills.slice(0, 2).forEach((t) => { pxp += pill(ctx, pxp, y + 4, t, 34, C.lime, C.ink) + 16; }); if (v.pills.length) y += 76;
     ctx.fillStyle = C.text; ctx.font = font(28, 700, true);
-    v.lines.slice(0, 2).forEach((l) => { wrap(ctx, l, iw).slice(0, 2).forEach((w) => { ctx.fillText(w, ix, y + 30); y += 38; }); y += 6; });
-    const fy = py + ph - 110;
+    lines.forEach(([l, last]) => { ctx.fillText(l, ix, y + 30); y += 38 + (last ? 6 : 0); });
     ctx.fillStyle = C.lime; ctx.font = font(30, 800, true); ctx.fillText(v.cta, ix, fy - 40);
     ctx.strokeStyle = C.border; ctx.beginPath(); ctx.moveTo(ix, fy - 16); ctx.lineTo(ix + iw, fy - 16); ctx.stroke();
     footer(ctx, ix, fy + 34, iw, 1);
@@ -106,20 +133,34 @@
   function drawWide(ctx, v, user) {
     const W = 1200, H = 675, M = 44;
     background(ctx, W, H);
+    watermark(ctx, v.badge || "", 520, 250, 200);
     // left column
-    const lw = 450; let y = 52;
-    pill(ctx, M, y, "LOCAL AI · WRAPPED", 20, "rgba(0,0,0,0.6)", C.text); y += 92;
-    ctx.fillStyle = C.text; fit(ctx, v.title[0], lw, 62, 900, true); ctx.fillText(v.title[0], M, y);
-    ctx.fillStyle = C.lime; fit(ctx, v.title[1], lw, 62, 900, true); ctx.fillText(v.title[1], M, y + 64); y += 110;
+    const lw = 450; let y = 44;
+    badgeRow(ctx, M, y, v, 18); y += 96;
+    ctx.fillStyle = C.text; fit(ctx, v.title[0], lw, 56, 900, true); ctx.fillText(v.title[0], M, y);
+    ctx.fillStyle = C.lime; fit(ctx, v.title[1], lw, 56, 900, true); ctx.fillText(v.title[1], M, y + 58); y += 92;
     if (user && (user.name || user.handle)) {
-      avatar(ctx, M, y, 64, user);
-      ctx.fillStyle = C.text; fit(ctx, user.name || user.handle, lw - 84, 28, 700); ctx.fillText(user.name || user.handle, M + 82, y + 30);
-      if (user.handle && user.name) { ctx.fillStyle = C.muted; ctx.font = font(21, 500); ctx.fillText(user.handle, M + 82, y + 58); }
-      y += 92;
+      avatar(ctx, M, y, 56, user);
+      ctx.fillStyle = C.text; fit(ctx, user.name || user.handle, lw - 76, 26, 700); ctx.fillText(user.name || user.handle, M + 72, y + 26);
+      if (user.handle && user.name) { ctx.fillStyle = C.muted; ctx.font = font(19, 500); ctx.fillText(user.handle, M + 72, y + 50); }
+      y += 74;
     }
-    ctx.fillStyle = C.text; fit(ctx, v.label, lw, 54, 900, true, 26); ctx.fillText(v.label, M, y + 46); y += 64;
-    ctx.fillStyle = C.muted; ctx.font = font(21, 500, true); wrap(ctx, v.subtitle, lw).slice(0, 2).forEach((l) => { ctx.fillText(l, M, y + 22); y += 28; });
-    footer(ctx, M, H - 62, lw, 0.9);
+    ctx.fillStyle = C.text; fit(ctx, v.label, lw, 48, 900, true, 24); ctx.fillText(v.label, M, y + 42); y += 56;
+    const yr = v.year || [];
+    ctx.fillStyle = C.muted; ctx.font = font(19, 500, true); wrap(ctx, v.subtitle, lw).slice(0, yr.length ? 1 : 2).forEach((l) => { ctx.fillText(l, M, y + 20); y += 26; });
+    // the user's year answers: top models, then task + one word
+    const rows = [];
+    const get = (k) => (yr.find((r) => r[0].includes(k)) || [])[1];
+    if (get("TOP MODELS")) rows.push(["TOP MODELS", get("TOP MODELS")]);
+    const tw = [get("TOP TASK"), get("ONE WORD") ? "“" + get("ONE WORD") + "”" : null].filter(Boolean).join(" · ");
+    if (tw) rows.push([get("TOP TASK") && get("ONE WORD") ? "TOP TASK · YEAR IN ONE WORD" : get("TOP TASK") ? "TOP TASK" : "YEAR IN ONE WORD", tw]);
+    y += 12;
+    rows.forEach(([lab, val]) => {
+      if (y + 50 > H - 112) return;
+      ctx.fillStyle = C.limeDim; ctx.font = font(15, 800); ctx.fillText(lab, M, y + 16);
+      ctx.fillStyle = C.lime; fit(ctx, val, lw, 24, 900, true, 14); ctx.fillText(val, M, y + 44); y += 54;
+    });
+    footer(ctx, M, H - 40, lw, 0.9);
     // right panel
     const px = 530, py = 40, pw = W - px - 40, ph = H - 80;
     ctx.fillStyle = "rgba(198,255,61,0.9)"; rr(ctx, px + 8, py + 10, pw, ph, 28); ctx.fill();

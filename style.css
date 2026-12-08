@@ -86,3 +86,6 @@ table.tasks .io{display:flex;gap:6px;align-items:center}
 #wCanvas{max-width:100%;height:auto;max-height:640px;border-radius:8px}
 .posttext{white-space:pre-wrap;background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:10px;font-size:13px}
 a.btn{text-decoration:none;display:inline-block}
+
+.wrapped .qh { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--lime, #c6ff3d); margin: 14px 0 4px; }
+.seg label.off { opacity: .45; pointer-events: none; }

@@ -21,7 +21,7 @@
     <p class="sub">Pick an Apple Silicon Mac and a model. Get the weight footprint, KV cache, usable-memory headroom, a fit verdict, and a memory-bandwidth ceiling for decode speed.</p>
   </header>
 
-  <div id="sharedBanner" class="banner hidden" role="note">Someone shared their <b>Local AI Wrapped</b> setup with you. <a href="#wrapped" id="sharedGo">Get your own card ↓</a></div>
+  <div id="sharedBanner" class="banner hidden" role="note">Someone shared their <b>My <span class="wYear">2026</span> in AI, Wrapped</b> card with you. <a href="#wrapped" id="sharedGo">Get your own card ↓</a></div>
 
   <section class="card">
     <h2>Your Mac</h2>
@@ -122,17 +122,25 @@
   </section>
 
   <section class="card wrapped" id="wrapped">
-    <h2>My Local AI Wrapped 🎁</h2>
-    <p class="small">Seven quick taps, then a share card. It uses the Mac and model you picked above (change them there, including any Hugging Face model id).</p>
+    <h2>My <span class="wYear">2026</span> in AI, Wrapped 🎁</h2>
+    <p class="small">Your year in AI as a share card. A few quick taps about your year, then your Mac setup. Everything on the card is what you pick or type: nothing is guessed. The Mac and model come from the calculator above (change them there, including any Hugging Face model id).</p>
     <div class="quiz">
-      <div class="q"><span class="lbl">1 · Your Mac</span><div class="seg" role="radiogroup" aria-label="wMac"><label><input type="radio" name="wMac" value="calc" checked /><span>This Mac: <b id="wMacName">–</b></span></label><label><input type="radio" name="wMac" value="none" /><span>No Mac / PC / phone</span></label></div></div>
-      <div class="q"><span class="lbl">2 · Do you run local AI?</span><div class="seg" role="radiogroup" aria-label="wFreq"><label><input type="radio" name="wFreq" value="daily" checked /><span>Yes, daily</span></label><label><input type="radio" name="wFreq" value="sometimes" /><span>Sometimes</span></label><label><input type="radio" name="wFreq" value="never" /><span>Never, cloud only</span></label></div></div>
-      <div class="q"><span class="lbl">3 · Main use</span><div class="seg" role="radiogroup" aria-label="wUse"><label><input type="radio" name="wUse" value="coding" checked /><span>Coding</span></label><label><input type="radio" name="wUse" value="writing" /><span>Writing</span></label><label><input type="radio" name="wUse" value="video" /><span>Video / image</span></label><label><input type="radio" name="wUse" value="chat" /><span>Chat</span></label><label><input type="radio" name="wUse" value="agents" /><span>Agents</span></label></div></div>
-      <div class="q"><span class="lbl">4 · Runtime</span><div class="seg" role="radiogroup" aria-label="wRuntime"><label><input type="radio" name="wRuntime" value="mlx" checked /><span>MLX</span></label><label><input type="radio" name="wRuntime" value="ollama" /><span>Ollama</span></label><label><input type="radio" name="wRuntime" value="lmstudio" /><span>LM Studio</span></label><label><input type="radio" name="wRuntime" value="llamacpp" /><span>llama.cpp</span></label><label><input type="radio" name="wRuntime" value="none" /><span>None</span></label></div></div>
-      <div class="q"><span class="lbl">5 · Model</span><div class="small" id="wModelName">–</div><div class="hint">Pick it in the Model section above (curated list or any Hub id).</div></div>
+      <h3 class="qh">Your <span class="wYear">2026</span></h3>
+      <div class="q"><span class="lbl">1 · Models / assistants you used most in <span class="wYear">2026</span> (pick up to 3, local or cloud)</span><div class="seg" id="yModels" role="group" aria-label="yModels"></div>
+        <div class="row" style="margin-top:6px"><input id="yOther" type="text" maxlength="24" placeholder="Other (type a name)" style="max-width:260px" /></div><div class="hint" id="yModelsHint"></div></div>
+      <div class="q"><span class="lbl">2 · Your top AI task this year</span><div class="seg" id="yTask" role="radiogroup" aria-label="yTask"></div></div>
+      <div class="q"><span class="lbl">3 · Roughly how often did you use AI?</span><div class="seg" id="yFreq" role="radiogroup" aria-label="yFreq"></div></div>
+      <div class="q"><span class="lbl">4 · Your <span class="wYear">2026</span> in AI, in one word</span><div class="seg" id="yWord" role="radiogroup" aria-label="yWord"></div></div>
+      <div class="grid"><div><label for="yFirst">5 · First local model you ever ran (optional)</label><input id="yFirst" type="text" maxlength="32" placeholder="e.g. the first one you got working" /></div></div>
+      <h3 class="qh">Your setup</h3>
+      <div class="q"><span class="lbl">6 · Your Mac</span><div class="seg" role="radiogroup" aria-label="wMac"><label><input type="radio" name="wMac" value="calc" checked /><span>This Mac: <b id="wMacName">–</b></span></label><label><input type="radio" name="wMac" value="none" /><span>No Mac / PC / phone</span></label></div></div>
+      <div class="q"><span class="lbl">7 · Do you run local AI?</span><div class="seg" role="radiogroup" aria-label="wFreq"><label><input type="radio" name="wFreq" value="daily" checked /><span>Yes, daily</span></label><label><input type="radio" name="wFreq" value="sometimes" /><span>Sometimes</span></label><label><input type="radio" name="wFreq" value="never" /><span>Never, cloud only</span></label></div></div>
+      <div class="q"><span class="lbl">8 · Main use of local AI</span><div class="seg" role="radiogroup" aria-label="wUse"><label><input type="radio" name="wUse" value="coding" checked /><span>Coding</span></label><label><input type="radio" name="wUse" value="writing" /><span>Writing</span></label><label><input type="radio" name="wUse" value="video" /><span>Video / image</span></label><label><input type="radio" name="wUse" value="chat" /><span>Chat</span></label><label><input type="radio" name="wUse" value="agents" /><span>Agents</span></label></div></div>
+      <div class="q"><span class="lbl">9 · Runtime</span><div class="seg" role="radiogroup" aria-label="wRuntime"><label><input type="radio" name="wRuntime" value="mlx" checked /><span>MLX</span></label><label><input type="radio" name="wRuntime" value="ollama" /><span>Ollama</span></label><label><input type="radio" name="wRuntime" value="lmstudio" /><span>LM Studio</span></label><label><input type="radio" name="wRuntime" value="llamacpp" /><span>llama.cpp</span></label><label><input type="radio" name="wRuntime" value="none" /><span>None</span></label></div></div>
+      <div class="q"><span class="lbl">10 · Model</span><div class="small" id="wModelName">–</div><div class="hint">Pick it in the Model section above (curated list or any Hub id).</div></div>
       <div class="grid">
-        <div><label for="wSpend">6 · Monthly cloud AI spend, USD (optional)</label><input id="wSpend" type="number" min="0" step="1" placeholder="e.g. 20" /></div>
-        <div><label for="wTps">7 · Measured tok/s (optional)</label><input id="wTps" type="number" min="0" step="0.1" placeholder="only if you measured it" /></div>
+        <div><label for="wSpend">11 · Monthly cloud AI spend, USD (optional)</label><input id="wSpend" type="number" min="0" step="1" placeholder="e.g. 20" /></div>
+        <div><label for="wTps">12 · Measured tok/s (optional)</label><input id="wTps" type="number" min="0" step="0.1" placeholder="only if you measured it" /></div>
         <div id="wNameBox"><label for="wName">Name / @handle on the card (optional)</label><input id="wName" type="text" maxlength="40" placeholder="e.g. Ada · @ada" /></div>
       </div>
     </div>
@@ -146,7 +154,7 @@
       <p class="small">Tick tasks and how often. Token counts per task are <b>assumptions</b>: edit them. Defaults use OpenAI's rule of thumb that <a href="https://platform.openai.com/docs/concepts" target="_blank" rel="noopener">1 token ≈ 4 characters ≈ 0.75 words</a>, and Gemini's <a href="https://ai.google.dev/gemini-api/docs/tokens" target="_blank" rel="noopener">263 tokens per second of video</a>. Hover a task for the reasoning.</p>
       <div class="tbl"><table class="tasks"><thead><tr><th></th><th>Task</th><th>How often</th><th>Tokens in / out per task (assumed)</th><th>Cloud $/mo</th></tr></thead><tbody id="sTasks"></tbody></table></div>
       <div class="grid" style="margin-top:12px">
-        <div><label class="check" style="margin-top:22px"><input type="checkbox" id="sSub" /> Count my monthly cloud spend (question 6) as savings</label></div>
+        <div><label class="check" style="margin-top:22px"><input type="checkbox" id="sSub" /> Count my monthly cloud spend (question 11) as savings</label></div>
         <div><label for="sKwh">Electricity price, USD per kWh (optional)</label><input id="sKwh" type="number" min="0" step="0.01" placeholder="e.g. 0.20" /></div>
         <div><label for="sWatts">Mac power while generating, W (optional)</label><input id="sWatts" type="number" min="0" step="1" placeholder="your measurement" /><div class="hint">No default: Apple doesn't publish a per-model AI-load figure. Measure it (e.g. with a wall meter).</div></div>
         <div><label for="sHours">Hours of local AI per week (optional)</label><input id="sHours" type="number" min="0" step="0.5" placeholder="e.g. 5" /></div>
@@ -158,7 +166,7 @@
       <div class="row" style="margin:14px 0 10px">
         <div class="seg" role="radiogroup" aria-label="Card format"><label><input type="radio" name="wFmt" value="story" checked /><span>Stories 1080×1920</span></label><label><input type="radio" name="wFmt" value="wide" /><span>X / LinkedIn 1200×675</span></label></div>
       </div>
-      <div class="canvaswrap"><canvas id="wCanvas" width="1080" height="1920" aria-label="Your Local AI Wrapped card"></canvas></div>
+      <div class="canvaswrap"><canvas id="wCanvas" width="1080" height="1920" aria-label="Your AI Wrapped card"></canvas></div>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="wDownload" type="button">Download PNG</button>
         <button class="btn ghost" id="wCopyImg" type="button">Copy image</button>

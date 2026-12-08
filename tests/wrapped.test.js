@@ -75,11 +75,30 @@ t("rank pill needs ≥ 10 real entries in the same bucket", () => {
 const mk = (over) => Object.assign({ q: { runtime: "mlx", spend: 0, use: "coding" }, path: "local", label: W.labelFor(Object.assign({}, base, { bpw: 3.5 })),
   mac: { name: "M5 Max (32-core GPU)", ramGB: 36 }, model: { name: "Qwen4-35B-A3B (MoE)", quant: "MLX 3-bit (3.5 bpw)", verdict: "fits", headroomBytes: 3.69 * 2 ** 30, needBytes: 23.3 * 2 ** 30, usableBytes: 27 * 2 ** 30, ctx: 8192 },
   tps: 42, biggestDense: 46e9, shareUrl: "https://andreolf-mac-fit-calculator.static.hf.space/#chip=m5max32&card=1" }, over);
-t("X text: local fits", () => {
-  const x = W.xText(mk());
-  assert.ok(x.startsWith("my mac just ran Qwen4-35B-A3B locally at 42 tok/s 👀\n\n> mac: M5 Max (32-core GPU), 36 GB\n> model: Qwen4-35B-A3B (MLX 3-bit)\n> fits: yes, 3.7 GB left\n> runtime: MLX\n> no cloud, no api bill"), x);
-  assert.ok(x.includes("\n\ncan your mac beat this?\n\nchecked with @francescoswiss's mac fit calculator on @huggingface\nhttps://andreolf-mac-fit-calculator.static.hf.space/#chip=m5max32&card=1"));
-  assert.ok(!/#\w/.test(x.split("\n").slice(0, -1).join("\n")), "no hashtags"); assert.ok(!/swissintech/i.test(x));
+const URL0 = "https://andreolf-mac-fit-calculator.static.hf.space/#chip=m5max32&card=1";
+const yr = W.yearSummary({ models: ["Claude", "Qwen", "claude", "ChatGPT", "Gemma"], task: "coding", freq: "daily", first: "  Llama 3 8B ", word: "shipped" });
+t("yearSummary: user answers only, deduped, max 3, unknown values dropped", () => {
+  assert.deepStrictEqual(yr, { models: ["Claude", "Qwen", "ChatGPT"], task: "Coding", freq: "every day", first: "Llama 3 8B", word: "shipped" });
+  assert.deepStrictEqual(W.yearSummary({ task: "made-up", freq: "hourly", word: "invented" }), { models: [], task: null, freq: null, first: null, word: null });
+  assert.strictEqual(W.YEAR, 2026);
+});
+t("X text: local fits, year framing, no credit, no hashtags", () => {
+  const x = W.xText(mk({ year: yr }));
+  assert.ok(x.startsWith("my 2026 in AI, wrapped 🎁\n\n> archetype: QUANT GOBLIN\n> top models: Claude, Qwen, ChatGPT\n"), x);
+  ["> M5 Max, 36 GB: Qwen4-35B-A3B (MLX 3-bit) at 42 tok/s", "> runtime: MLX", "> 2026 in one word: shipped"].forEach((l) => assert.ok(x.includes(l), l + "\n" + x));
+  const short = W.xText(mk({ year: W.yearSummary({ models: ["Claude"], task: "coding" }) })); assert.ok(short.includes("> top task: coding"));
+  assert.ok(x.endsWith("\n\ncan your mac beat this?\n\nget your 2026 AI wrapped on @huggingface\n" + URL0));
+  assert.ok(!/#\w/.test(x.split("\n").slice(0, -1).join("\n")), "no hashtags"); assert.ok(!/swissintech|francesco/i.test(x));
+  assert.ok(W.xLength(x) <= 280);
+  const bare = W.xText(mk()); assert.ok(!bare.includes("top models") && !bare.includes("one word"));
+});
+t("X text: trimmed to 280 by dropping low-priority lines", () => {
+  const long = W.xText(mk({ year: W.yearSummary({ models: ["Perplexity", "DeepSeek", "Meta AI"], task: "brainstorm", word: "hallucinated", first: "a very long first local model nm" }),
+    zeroLine: "my mac drafts my slack messages for $0", savings: { total: 123, names: ["coding", "summaries"] } }));
+  assert.ok(W.xLength(long) <= 280, W.xLength(long));
+  assert.ok(long.includes("> archetype:") && long.includes("Qwen4-35B-A3B (MLX 3-bit)") && long.includes("> top models:"));
+  assert.ok(!long.includes("first local model"), "lowest priority dropped first");
+  assert.strictEqual(W.xLength("ab 👀 https://example.com/very/long/path"), 3 + 2 + 1 + 23);
 });
 t("X text: runtime tags only for Ollama / LM Studio", () => {
   assert.ok(W.xText(mk({ q: { runtime: "ollama" } })).includes("> runtime: @ollama"));
@@ -87,36 +106,44 @@ t("X text: runtime tags only for Ollama / LM Studio", () => {
   assert.ok(!W.xText(mk({ q: { runtime: "llamacpp" } })).includes("@llama"));
   assert.ok(!W.xText(mk({ q: { runtime: "none" } })).includes("runtime"));
 });
-t("X text: doesn't fit, no tok/s, savings + $0 line", () => {
+t("X text: doesn't fit, savings + $0 line", () => {
   const nf = W.xText(mk({ tps: null, model: Object.assign(mk().model, { verdict: "nofit", headroomBytes: -3 * 2 ** 30, needBytes: 30 * 2 ** 30 }) }));
-  assert.ok(nf.startsWith("my 36 GB mac can't run Qwen4-35B-A3B 💀")); assert.ok(nf.includes("> fits: no, needs 3.0 GB more")); assert.ok(nf.includes("how much ram do you actually need?"));
-  assert.ok(!nf.includes("no api bill"));
-  assert.ok(W.xText(mk({ tps: null })).startsWith("my mac can run Qwen4-35B-A3B locally 👀"));
+  assert.ok(nf.startsWith("my 2026 in AI, wrapped: my 36 GB mac can't run Qwen4-35B-A3B 💀")); assert.ok(nf.includes("needs 3.0 GB more")); assert.ok(nf.includes("how much ram do you actually need?"));
+  assert.ok(W.xText(mk({ tps: null })).includes("fits with 3.7 GB left"));
   const sv = W.xText(mk({ zeroLine: "my mac drafts my slack messages for $0", savings: { total: 12.5, names: ["coding", "summaries"] } }));
-  assert.ok(sv.includes("> my mac drafts my slack messages for $0\n> could save ~$13/mo on coding + summaries (estimate)"), sv);
+  assert.ok(sv.includes("> my mac drafts my slack messages for $0"), sv);
+  assert.ok(W.xText(mk({ q: { runtime: "none" }, savings: { total: 12.5, names: ["coding", "summaries"] } })).includes("> could save ~$13/mo on coding + summaries (estimate)"));
 });
 t("X text: cloud and no-Mac variants", () => {
   const best = W.bestCurated(M, H, p36);
-  const cl = W.xText(mk({ path: "cloud", best, label: { label: "CLOUD MAXI" }, q: { runtime: "none", spend: 40 } }));
-  assert.ok(cl.startsWith("I'm a CLOUD MAXI apparently")); assert.ok(cl.includes("> paying $40/mo for what my mac could do")); assert.ok(cl.includes("should i switch to local?"));
+  const cl = W.xText(mk({ path: "cloud", best, label: { label: "CLOUD MAXI" }, q: { runtime: "none", spend: 40 }, year: yr }));
+  assert.ok(cl.startsWith("my 2026 in AI, wrapped: I'm a CLOUD MAXI apparently")); assert.ok(!cl.includes("> archetype")); assert.ok(cl.includes("> paying $40/mo for what my mac could do")); assert.ok(cl.includes("should i switch to local?"));
   assert.ok(!W.xText(mk({ path: "cloud", best, label: { label: "LOCAL CURIOUS" }, q: { runtime: "none", spend: 0 } })).includes("paying"));
   const g = M.MODELS.find((m) => m.id === "gemma-4-31b");
   const cheapest = W.cheapestMac(M, H, { usablePct: 75, ctx: 8192, kvBytesPerElem: 2, total: g.total, active: g.active, attn: g.attn });
   const nm = W.xText(mk({ path: "nomac", cheapest, label: { label: "MAC WINDOW SHOPPER" }, model: { name: "Gemma 4 31B (dense)", ctx: 8192 }, q: { runtime: "none" } }));
-  assert.ok(nm.startsWith("I'm a MAC WINDOW SHOPPER apparently")); assert.ok(nm.includes("> smallest mac that fits: M6, 24 GB")); assert.ok(nm.includes("which mac should i get?"));
+  assert.ok(nm.startsWith("my 2026 in AI, wrapped: I'm a MAC WINDOW SHOPPER apparently")); assert.ok(nm.includes("> smallest mac for Gemma 4 31B: M6, 24 GB")); assert.ok(nm.includes("which mac should i get?"));
+  [cl, nm].forEach((x) => assert.ok(W.xLength(x) <= 280 && !/francesco/i.test(x)));
 });
-t("Reddit title + share links", () => {
-  assert.strictEqual(W.redditTitle(mk()), "M5 Max 36GB: Qwen4-35B-A3B 3-bit at 42 tok/s");
+t("Reddit title, LinkedIn text + share links", () => {
+  assert.strictEqual(W.redditTitle(mk()), "[2026 wrapped] M5 Max 36GB: Qwen4-35B-A3B 3-bit at 42 tok/s");
   const l = W.shareLinks(mk());
-  assert.ok(l.x.startsWith("https://x.com/intent/post?text=my%20mac"));
+  assert.ok(l.x.startsWith("https://x.com/intent/post?text=my%202026%20in%20AI"));
   assert.ok(l.linkedin.startsWith("https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fandreolf"));
-  assert.ok(l.reddit.includes("&title=M5%20Max%2036GB"));
-  assert.ok(/^I've been running/.test(W.linkedinText(mk())));
+  assert.ok(l.reddit.includes("&title=%5B2026%20wrapped%5D%20M5%20Max%2036GB"));
+  const li = W.linkedinText(mk({ year: yr }));
+  assert.ok(li.startsWith("My 2026 in AI, wrapped. The models I used most: Claude, Qwen, ChatGPT. Top task: coding. 2026 in one word: shipped.\n\nI've been running"), li);
+  assert.ok(!/francesco/i.test(li));
 });
-t("cardView: 8 stats, pills, savings line only when set", () => {
+t("cardView: 2026 title + badge, year rows only when answered, savings line only when set", () => {
   const v = W.cardView(mk());
+  assert.deepStrictEqual(v.title, ["MY 2026 IN AI,", "WRAPPED."]); assert.strictEqual(v.badge, "2026"); assert.deepStrictEqual(v.year, []);
   assert.strictEqual(v.stats.length, 8); assert.deepStrictEqual(v.pills, ["FITS"]); assert.strictEqual(v.hero, "42 tok/s"); assert.strictEqual(v.lines.length, 0);
+  const vy = W.cardView(mk({ year: yr }));
+  assert.deepStrictEqual(vy.year.map((r) => r[0]), ["TOP MODELS OF 2026", "TOP TASK", "2026 IN ONE WORD", "USED AI", "FIRST LOCAL MODEL"]);
+  assert.strictEqual(vy.year[0][1], "Claude · Qwen · ChatGPT");
   const v2 = W.cardView(mk({ savings: { total: 5, names: ["coding"] }, rank: { text: "faster than 90% of M5 Max users" } }));
   assert.deepStrictEqual(v2.pills, ["FITS", "faster than 90% of M5 Max users"]); assert.ok(v2.lines[0].includes("(estimate)"));
+  ["local", "cloud", "nomac"].forEach((p) => assert.deepStrictEqual(W.cardView(mk({ path: p, best: null, cheapest: null })).title, ["MY 2026 IN AI,", "WRAPPED."]));
 });
 console.log("\n" + n + " passed");

@@ -5,6 +5,27 @@
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const radio = (name) => { const el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; };
 
+  /* ---------- year-in-review quiz (all user-entered) ---------- */
+  document.querySelectorAll(".wYear").forEach((el) => (el.textContent = W.YEAR));
+  const segHtml = (name, type, opts, checked) => opts.map(([v, t]) => '<label><input type="' + type + '" name="' + name + '" value="' + esc(v) + '"' + (v === checked ? " checked" : "") + " /><span>" + esc(t) + "</span></label>").join("");
+  $("yModels").innerHTML = segHtml("yModel", "checkbox", W.YEAR_MODELS.map((m) => [m, m]));
+  $("yTask").innerHTML = segHtml("yTask", "radio", W.YEAR_TASKS);
+  $("yFreq").innerHTML = segHtml("yFreq", "radio", Object.entries(W.YEAR_FREQ).map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)]));
+  $("yWord").innerHTML = segHtml("yWord", "radio", W.YEAR_WORDS.map((w) => [w, w]));
+  let pickOrder = []; // keep the order people tap models in, so "most used" reads the way they picked it
+  $("yModels").addEventListener("change", (e) => { const v = e.target.value; pickOrder = pickOrder.filter((x) => x !== v); if (e.target.checked) pickOrder.push(v); });
+  function yearInputs() {
+    const checked = new Set([...document.querySelectorAll('input[name="yModel"]:checked')].map((el) => el.value));
+    const picked = pickOrder.filter((v) => checked.has(v)).concat([...checked].filter((v) => !pickOrder.includes(v)));
+    const other = $("yOther").value.trim(); if (other) picked.push(other);
+    // enforce "up to 3": once 3 are chosen, the rest are disabled
+    const full = picked.length >= W.MAX_YEAR_MODELS;
+    document.querySelectorAll('input[name="yModel"]').forEach((el) => { el.disabled = full && !el.checked; el.parentElement.classList.toggle("off", el.disabled); });
+    $("yOther").disabled = full && !other;
+    $("yModelsHint").textContent = picked.length + " / " + W.MAX_YEAR_MODELS + " picked";
+    return W.yearSummary({ models: picked, task: radio("yTask"), freq: radio("yFreq"), word: radio("yWord"), first: $("yFirst").value });
+  }
+
   /* ---------- savings UI ---------- */
   W.PRICES.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.id === "custom" ? p.name : p.vendor + " · " + p.name; $("sModel").appendChild(o); });
   $("sTasks").innerHTML = W.TASKS.map((t) => '<tr data-id="' + t.id + '" title="Assumption: ' + esc(t.why) + '"><td><input type="checkbox" class="tOn" aria-label="' + esc(t.name) + '" /></td><td>' + esc(t.name) +
@@ -53,6 +74,7 @@
     const si = savingsInputs(), sv = W.savings(si); renderSavings(sv); c.savings = sv.total > 0 ? sv : null;
     const top = si.tasks.filter((t) => t.count > 0).sort((a, b) => b.count * (b.per === "day" ? 7 : 1) - a.count * (a.per === "day" ? 7 : 1))[0];
     c.zeroLine = path === "local" && top ? W.TASKS.find((x) => x.id === top.id).zero : null;
+    c.year = yearInputs();
     c.user = user();
     const st = UI.stateToHash(UI.getState());
     c.shareUrl = location.origin + location.pathname.replace(/index\.html$/, "") + st + "&card=1";
@@ -91,7 +113,7 @@
   $("wDownload").addEventListener("click", async () => {
     try {
       const b = await blob(), a = document.createElement("a");
-      a.href = URL.createObjectURL(b); a.download = "local-ai-wrapped-" + (current ? current.path : "card") + "-" + radio("wFmt") + ".png";
+      a.href = URL.createObjectURL(b); a.download = "ai-wrapped-" + W.YEAR + "-" + (current ? current.path : "card") + "-" + radio("wFmt") + ".png";
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       $("wMsg").textContent = "PNG downloaded. Attach it to your post: X and LinkedIn can't pull the image from a link.";
     } catch (e) { $("wMsg").textContent = "Couldn't export the image: " + e.message; }
