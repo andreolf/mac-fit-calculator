@@ -77,27 +77,60 @@ An array of objects. Every field is optional except `chip`, `ram_gb`, `model`, `
 ]
 ```
 
-(The values above only show the types; they aren't a real result. The file ships as an empty array.)
+(The values above only show the types; they aren't a real result. The file currently holds one row: the maintainer's own measured run, Qwen4-35B-A3B MLX 3-bit on an M5 Max 36 GB, 41.7–55.4 tok/s with 42 listed, peak 25.4 GB.)
 
 ## My 2026 in AI, Wrapped (share card)
 
-A year-in-review share card in the style of Spotify/X Wrapped. You get a 1080x1920 or 1200x675 PNG, drawn on a canvas with system fonts, headlined "MY 2026 IN AI, WRAPPED." with a 2026 badge. The year comes from one constant, `YEAR` in `wrapped.js`; change it to roll the page copy, card, share texts and file names to 2027.
+The Space opens on the Wrapped card. The full fit calculator and the leaderboard sit below it. There are two ways in:
 
-**Your year** (everything is user-entered, nothing is inferred; unanswered items are left off):
+1. **Connect Hugging Face → get your 2026 AI Wrapped** (one tap, the existing HF OAuth sign-in). The card builds itself from your **public** Hub data, fetched in the browser with no backend:
+   - `GET /api/users/{user}/overview`: name, avatar, joined date, followers.
+   - `GET /api/users/{user}/likes`: each like has its own `createdAt`, so only likes made in 2026 count.
+   - `GET /api/models|spaces|datasets?author={user}`: repos whose `createdAt` is in 2026; GGUF/MLX tags mark quantized models.
 
-- Models or assistants you used most this year: up to 3, local or cloud, plus an "other" field. They're shown in the order you tapped them.
-- Your top AI task.
-- Roughly how often you used AI.
-- Your year in AI in one word.
-- The first local model you ran (optional).
+   All five endpoints are public and send CORS headers for the Space origin; this was checked on 2026-12-07 with no token. They need no OAuth scope, so the existing `openid profile write-discussions` scopes are enough. `/api/whoami-v2` needs a token and isn't used, because the username comes from the sign-in.
 
-**Your setup** (from the calculator): Mac, how often you run local AI, main use, runtime, model, plus optional cloud spend and measured tok/s. There are three paths:
+   After that there's at most one optional tap (which Mac, or No Mac) to add a fit line. A stat that can't be fetched is hidden, as are zero counts.
+2. **No account? Make it in 3 taps:**
+   - Your Mac: one tap picks chip and RAM from Apple's current configs. There's also "Older Mac" and "No Mac".
+   - Up to 3 AIs you used most in 2026.
+   - Your 2026 in one word.
 
-- **Local:** your measured tok/s (or the verdict), model, quant, memory left and the biggest model you can run.
-- **Cloud only, with a Mac:** "Your <Mac> could run <best model> free and offline". The "$X/mo" line only shows if you typed a spend.
-- **No Mac:** the smallest current Mac config that fits the model. No prices are shown because none are sourced.
+   The card redraws after every tap. Download, copy and share buttons appear right after the third tap, with no scrolling (Playwright checks this at 390x844 and 1280x800).
 
-The card shows the archetype, your year answers (top models, top task, one word, how often, first local model), the Mac and fit stats, and the savings estimate, always labelled as an estimate.
+Everything else is under **Add more stats** (all optional): measured tok/s, local model and quant, local-AI frequency, runtime, main use, top task, how often you used AI, first local model, cloud spend, the savings estimate, and name/handle.
+
+The year comes from one constant, `YEAR` in `wrapped.js`. Change it to roll the page, card, share text and file names to 2027.
+
+**Archetypes (3-tap mode):**
+
+- No Mac → MAC WINDOW SHOPPER.
+- Only cloud AIs picked → CLOUD MAXI (LOCAL CURIOUS if you type a spend under $20/mo).
+- Any open-weights pick (Qwen, Llama, Gemma, Mistral, gpt-oss, DeepSeek), a measured tok/s or a chosen local model → local path. The local labels then come from the model + quant the card picked:
+  - the chosen model;
+  - otherwise the largest curated model from a picked family that fits;
+  - otherwise the largest curated model that fits.
+
+  An explicit "how often do you run local AI" answer overrides the picks.
+
+**Hugging Face archetypes:** first match wins; the full list is in `hubwrapped.js` and on the page.
+
+1. SPACE BUILDER: ≥ 2 Spaces created this year, at least as many as models + datasets.
+2. QUANT SMITH: a GGUF/MLX model published this year.
+3. MODEL MAKER: ≥ 2 models created.
+4. DATASET DIGGER: ≥ 2 datasets created.
+5. LOCAL MAXXER: ≥ 3 liked models, ≥ 30% of them quantized or local-ready.
+6. MOE ENJOYER: ≥ 3 liked models, ≥ 30% of them mixture-of-experts.
+7. LIKE MACHINE: ≥ 50 likes.
+8. FRESH FACE: joined this year.
+9. HUB LURKER: no likes and no new repos.
+10. HUB EXPLORER: everything else.
+
+If a request fails, no rule fires on a fake zero.
+
+**Community speed:** a local card shows "Community-measured: N tok/s on this exact setup" only when the leaderboard has a real result for the same Mac, model and quant.
+
+**Shared links:** the URL hash (`#w=1&mac=…&ai=…&word=…&hub=…`) opens straight into the card with a **Make yours** button, which resets into the 3-tap flow. A shared Hugging Face card re-reads the same public data.
 
 **Labels:** fixed rules, and the first match wins. The full list with subtitles is in the "How labels work" note on the page and in `wrapped.js` (`RULES`). In order:
 
@@ -137,9 +170,10 @@ The card shows the archetype, your year answers (top models, top task, one word,
 ```sh
 python3 -m http.server 8765   # then open http://localhost:8765 (sign-in only works on the live Space)
 node tests/unit.test.js        # PR payload, config parsing, best fit, GGUF grouping
-node tests/wrapped.test.js     # Wrapped: year answers, paths, label rules, prices, savings, share texts
+node tests/wrapped.test.js     # Wrapped: 3-tap flow, paths, label rules, prices, savings, share texts, share hash
+node tests/hubwrapped.test.js  # Hugging Face mode: this-year filtering, archetype rules, endpoints (offline fixtures)
 python3 tests/e2e.py           # Playwright: UI, Hub autofill, share/save, leaderboard, mocked OAuth + PR
-python3 tests/wrapped_e2e.py   # Playwright: year quiz, all three card paths, both formats, mobile
+python3 tests/wrapped_e2e.py   # Playwright: 3 taps to a card on mobile + desktop, all paths, HF mode (real public account), shared links
 ```
 
 ## Licence

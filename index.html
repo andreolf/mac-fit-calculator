@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Will this model fit on my Mac?</title>
+<title>Get your 2026 AI Wrapped · Will this model fit on my Mac?</title>
 <meta name="description" content="Estimate whether an LLM fits in Apple Silicon unified memory: weights, KV cache, headroom and a bandwidth-bound tokens/s ceiling." />
 <link rel="icon" href="data:," />
 <link rel="stylesheet" href="style.css" />
+<script>window.MacFitInitialHash = location.hash; window.MacFitWrappedOwnsHash = /(^#|&)w=1(&|$)/.test(location.hash);</script>
 </head>
 <body>
 <div class="wrap">
@@ -17,11 +18,98 @@
         <button class="btn ghost sm" id="signoutBtn" type="button">Sign out</button></span>
     </div>
     <div class="hint" id="authMsg" role="status"></div>
-    <h1>Will this model fit on my Mac?</h1>
-    <p class="sub">Pick an Apple Silicon Mac and a model. Get the weight footprint, KV cache, usable-memory headroom, a fit verdict, and a memory-bandwidth ceiling for decode speed.</p>
+</header>
+
+  <section class="hero" id="wrapped" data-stage="landing">
+    <div class="h-copy">
+      <div class="eyebrow"><b class="wYear">2026</b> AI · WRAPPED</div>
+      <h1 class="h-title">Get your <span class="wYear">2026</span> AI Wrapped</h1>
+      <p class="h-sub">Connect Hugging Face and your card fills itself from your public Hub activity.</p>
+      <button class="btn primary big" id="hfGo" type="button">Connect Hugging Face → get your <span class="wYear">2026</span> AI Wrapped</button>
+      <a href="#flow" class="h-alt" id="tapGo">No account? Make it in 3 taps ↓</a>
+      <div class="hint" id="hfMsg" role="status"></div>
+    </div>
+    <div class="h-card">
+      <canvas id="wCanvas" width="1080" height="1920" aria-label="Your AI Wrapped card"></canvas>
+    </div>
+    <div class="h-flow" id="flow">
+      <div class="stepbar"><span id="stepLbl">1 / 2 · Your Mac</span><button class="linkbtn hidden" id="stepBack" type="button">← Back</button></div>
+      <div class="step" id="step1">
+        <div class="macgrid" id="macGrid" role="group" aria-label="Your Mac"></div>
+        <div class="taps" style="margin-top:8px"><button type="button" class="tap" id="olderGo">Older Mac (M1–M4)…</button><button type="button" class="tap" id="noMac" data-mac="none">No Mac</button></div>
+        <div class="older hidden" id="olderBox"><select id="olderChip" aria-label="Older chip"></select><select id="olderRam" aria-label="Memory"></select><button class="btn" id="olderUse" type="button">Use this Mac</button></div>
+      </div>
+      <div class="step hidden" id="step2">
+        <div class="lbl">AIs you used most in <span class="wYear">2026</span> <span class="muted" id="aiCount">(up to 3)</span></div>
+        <div class="taps" id="aiChips" role="group" aria-label="AIs you used most"></div>
+        <div class="lbl" style="margin-top:12px">Your <span class="wYear">2026</span> in one word</div>
+        <div class="taps" id="wordChips" role="group" aria-label="Your year in one word"></div>
+        <div class="older hidden" id="wordBox"><input id="wordCustom" type="text" maxlength="20" placeholder="your word" /><button class="btn" id="wordUse" type="button">Use</button></div>
+      </div>
+    </div>
+    <div class="h-share hidden" id="shareBar">
+      <div class="ready" id="readyLine">Your card is ready. Share it 👇</div>
+      <div class="sharerow">
+        <button class="btn primary" id="wDownload" type="button">⬇ Download PNG</button>
+        <button class="btn ghost" id="wCopyImg" type="button">Copy image</button>
+        <a class="btn ghost" id="wX" target="_blank" rel="noopener" href="#">Post on X</a>
+        <a class="btn ghost" id="wLinkedIn" target="_blank" rel="noopener" href="#">LinkedIn</a>
+        <a class="btn ghost" id="wReddit" target="_blank" rel="noopener" href="#">Reddit</a>
+      </div>
+      <div class="sharerow small2">
+        <div class="seg sm" role="radiogroup" aria-label="Card format"><label><input type="radio" name="wFmt" value="story" checked /><span>Story</span></label><label><input type="radio" name="wFmt" value="wide" /><span>Wide (X / LinkedIn)</span></label></div>
+        <button class="linkbtn" id="wEdit" type="button">✎ Edit answers</button>
+        <button class="btn primary hidden" id="makeYours" type="button">Make yours →</button>
+      </div>
+      <div class="hint" id="wMsg" role="status">X and LinkedIn can't attach an image from a link: download (or copy) the PNG and attach it to your post.</div>
+    </div>
+    <div class="h-more" id="moreBox">
+      <details id="more"><summary>➕ Add more stats (optional)</summary>
+        <div class="grid" style="margin-top:10px">
+          <div><label for="xTps">Measured tok/s (only if you measured it)</label><input id="xTps" type="number" min="0" step="0.1" placeholder="e.g. 42" /></div>
+          <div><label for="xModel">Local model</label><select id="xModel"></select></div>
+          <div><label for="xQuant">Quant</label><select id="xQuant"></select></div>
+          <div><label for="xFreq">How often do you run local AI?</label><select id="xFreq"><option value="">–</option><option value="daily">Daily</option><option value="sometimes">Sometimes</option><option value="never">Never (cloud only)</option></select></div>
+          <div><label for="xRuntime">Runtime</label><select id="xRuntime"><option value="">–</option><option value="mlx">MLX</option><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option><option value="llamacpp">llama.cpp</option></select></div>
+          <div><label for="xUse">Main use of local AI</label><select id="xUse"><option value="">–</option><option value="coding">Coding</option><option value="writing">Writing</option><option value="video">Video / image</option><option value="chat">Chat</option><option value="agents">Agents</option></select></div>
+          <div><label for="xTask">Top AI task this year</label><select id="xTask"></select></div>
+          <div><label for="xYearFreq">How often did you use AI?</label><select id="xYearFreq"></select></div>
+          <div><label for="xFirst">First local model you ran</label><input id="xFirst" type="text" maxlength="32" placeholder="optional" /></div>
+          <div><label for="wSpend">Monthly cloud AI spend, USD</label><input id="wSpend" type="number" min="0" step="1" placeholder="optional" /></div>
+          <div id="wNameBox"><label for="wName">Name / @handle on the card</label><input id="wName" type="text" maxlength="40" placeholder="e.g. Ada · @ada" /></div>
+          <div><label>Hugging Face</label><button class="btn ghost" id="hfGo2" type="button">Build it from my Hub activity</button></div>
+        </div>
+        <p class="hint">Any Hugging Face model id works in the full calculator below. The card picks the model above, or the best curated fit for your Mac.</p>
+    <details class="savings" id="savings">
+      <summary>💸 Savings estimate (optional): what would these tasks cost on a cloud API?</summary>
+      <div class="grid" style="margin-top:12px">
+        <div><label for="sModel">Compare with</label><select id="sModel"></select><div class="hint" id="sPriceSrc"></div></div>
+        <div id="sCustomBox" class="hidden"><label>Custom price, USD per 1M tokens</label><div class="row"><input id="sPin" type="number" min="0" step="0.01" placeholder="input" /><input id="sPout" type="number" min="0" step="0.01" placeholder="output" /></div></div>
+      </div>
+      <p class="small">Tick tasks and how often. Token counts per task are <b>assumptions</b>: edit them. Defaults use OpenAI's rule of thumb that <a href="https://platform.openai.com/docs/concepts" target="_blank" rel="noopener">1 token ≈ 4 characters ≈ 0.75 words</a>, and Gemini's <a href="https://ai.google.dev/gemini-api/docs/tokens" target="_blank" rel="noopener">263 tokens per second of video</a>. Hover a task for the reasoning.</p>
+      <div class="tbl"><table class="tasks"><thead><tr><th></th><th>Task</th><th>How often</th><th>Tokens in / out per task (assumed)</th><th>Cloud $/mo</th></tr></thead><tbody id="sTasks"></tbody></table></div>
+      <div class="grid" style="margin-top:12px">
+        <div><label class="check" style="margin-top:22px"><input type="checkbox" id="sSub" /> Count my monthly cloud spend (above) as savings</label></div>
+        <div><label for="sKwh">Electricity price, USD per kWh (optional)</label><input id="sKwh" type="number" min="0" step="0.01" placeholder="e.g. 0.20" /></div>
+        <div><label for="sWatts">Mac power while generating, W (optional)</label><input id="sWatts" type="number" min="0" step="1" placeholder="your measurement" /><div class="hint">No default: Apple doesn't publish a per-model AI-load figure. Measure it (e.g. with a wall meter).</div></div>
+        <div><label for="sHours">Hours of local AI per week (optional)</label><input id="sHours" type="number" min="0" step="0.5" placeholder="e.g. 5" /></div>
+      </div>
+      <div class="sumline" id="sSummary">Tick at least one task to see an estimate.</div>
+    </details>
+        <details style="margin-top:10px"><summary class="small">Preview the post text</summary><pre class="posttext" id="wXText"></pre></details>
+        <details style="margin-top:6px"><summary class="small">How labels work</summary><ol class="small" id="wRules"></ol>
+          <p class="small" style="margin-top:8px"><b>Hugging Face mode</b> (public data only, this year's likes and repos):</p><ol class="small" id="wHubRules"></ol>
+          <p class="small">Rank pills ("faster than N% of … users") only appear when the leaderboard has at least 10 real results for the same Mac and model.</p></details>
+      </details>
+    </div>
+  </section>
+
+  <header class="calc-head" id="calculator">
+    <h2 class="h1like">Will this model fit on my Mac?</h2>
+    <p class="sub">The full calculator. Pick an Apple Silicon Mac and a model. Get the weight footprint, KV cache, usable-memory headroom, a fit verdict, and a memory-bandwidth ceiling for decode speed.</p>
   </header>
 
-  <div id="sharedBanner" class="banner hidden" role="note">Someone shared their <b>My <span class="wYear">2026</span> in AI, Wrapped</b> card with you. <a href="#wrapped" id="sharedGo">Get your own card ↓</a></div>
+
 
   <section class="card">
     <h2>Your Mac</h2>
@@ -121,74 +209,14 @@
     <p class="small">Decode ceiling = bandwidth ÷ (active-weight bytes + KV-cache bytes) per token. It's a theoretical upper bound: real speed is lower (compute, kernels, prompt processing). For MoE models only the active experts are read per token, which is why they're much faster than dense models of the same size. Verdict: <b>fits</b> ≤ 90% of usable memory, <b>tight</b> 90–100%, <b>won't fit</b> above. The 90% line is this tool's rule of thumb.</p>
   </section>
 
-  <section class="card wrapped" id="wrapped">
-    <h2>My <span class="wYear">2026</span> in AI, Wrapped 🎁</h2>
-    <p class="small">Your year in AI as a share card. A few quick taps about your year, then your Mac setup. Everything on the card is what you pick or type: nothing is guessed. The Mac and model come from the calculator above (change them there, including any Hugging Face model id).</p>
-    <div class="quiz">
-      <h3 class="qh">Your <span class="wYear">2026</span></h3>
-      <div class="q"><span class="lbl">1 · Models / assistants you used most in <span class="wYear">2026</span> (pick up to 3, local or cloud)</span><div class="seg" id="yModels" role="group" aria-label="yModels"></div>
-        <div class="row" style="margin-top:6px"><input id="yOther" type="text" maxlength="24" placeholder="Other (type a name)" style="max-width:260px" /></div><div class="hint" id="yModelsHint"></div></div>
-      <div class="q"><span class="lbl">2 · Your top AI task this year</span><div class="seg" id="yTask" role="radiogroup" aria-label="yTask"></div></div>
-      <div class="q"><span class="lbl">3 · Roughly how often did you use AI?</span><div class="seg" id="yFreq" role="radiogroup" aria-label="yFreq"></div></div>
-      <div class="q"><span class="lbl">4 · Your <span class="wYear">2026</span> in AI, in one word</span><div class="seg" id="yWord" role="radiogroup" aria-label="yWord"></div></div>
-      <div class="grid"><div><label for="yFirst">5 · First local model you ever ran (optional)</label><input id="yFirst" type="text" maxlength="32" placeholder="e.g. the first one you got working" /></div></div>
-      <h3 class="qh">Your setup</h3>
-      <div class="q"><span class="lbl">6 · Your Mac</span><div class="seg" role="radiogroup" aria-label="wMac"><label><input type="radio" name="wMac" value="calc" checked /><span>This Mac: <b id="wMacName">–</b></span></label><label><input type="radio" name="wMac" value="none" /><span>No Mac / PC / phone</span></label></div></div>
-      <div class="q"><span class="lbl">7 · Do you run local AI?</span><div class="seg" role="radiogroup" aria-label="wFreq"><label><input type="radio" name="wFreq" value="daily" checked /><span>Yes, daily</span></label><label><input type="radio" name="wFreq" value="sometimes" /><span>Sometimes</span></label><label><input type="radio" name="wFreq" value="never" /><span>Never, cloud only</span></label></div></div>
-      <div class="q"><span class="lbl">8 · Main use of local AI</span><div class="seg" role="radiogroup" aria-label="wUse"><label><input type="radio" name="wUse" value="coding" checked /><span>Coding</span></label><label><input type="radio" name="wUse" value="writing" /><span>Writing</span></label><label><input type="radio" name="wUse" value="video" /><span>Video / image</span></label><label><input type="radio" name="wUse" value="chat" /><span>Chat</span></label><label><input type="radio" name="wUse" value="agents" /><span>Agents</span></label></div></div>
-      <div class="q"><span class="lbl">9 · Runtime</span><div class="seg" role="radiogroup" aria-label="wRuntime"><label><input type="radio" name="wRuntime" value="mlx" checked /><span>MLX</span></label><label><input type="radio" name="wRuntime" value="ollama" /><span>Ollama</span></label><label><input type="radio" name="wRuntime" value="lmstudio" /><span>LM Studio</span></label><label><input type="radio" name="wRuntime" value="llamacpp" /><span>llama.cpp</span></label><label><input type="radio" name="wRuntime" value="none" /><span>None</span></label></div></div>
-      <div class="q"><span class="lbl">10 · Model</span><div class="small" id="wModelName">–</div><div class="hint">Pick it in the Model section above (curated list or any Hub id).</div></div>
-      <div class="grid">
-        <div><label for="wSpend">11 · Monthly cloud AI spend, USD (optional)</label><input id="wSpend" type="number" min="0" step="1" placeholder="e.g. 20" /></div>
-        <div><label for="wTps">12 · Measured tok/s (optional)</label><input id="wTps" type="number" min="0" step="0.1" placeholder="only if you measured it" /></div>
-        <div id="wNameBox"><label for="wName">Name / @handle on the card (optional)</label><input id="wName" type="text" maxlength="40" placeholder="e.g. Ada · @ada" /></div>
-      </div>
-    </div>
-
-    <details class="savings" id="savings">
-      <summary>💸 Savings estimate (optional): what would these tasks cost on a cloud API?</summary>
-      <div class="grid" style="margin-top:12px">
-        <div><label for="sModel">Compare with</label><select id="sModel"></select><div class="hint" id="sPriceSrc"></div></div>
-        <div id="sCustomBox" class="hidden"><label>Custom price, USD per 1M tokens</label><div class="row"><input id="sPin" type="number" min="0" step="0.01" placeholder="input" /><input id="sPout" type="number" min="0" step="0.01" placeholder="output" /></div></div>
-      </div>
-      <p class="small">Tick tasks and how often. Token counts per task are <b>assumptions</b>: edit them. Defaults use OpenAI's rule of thumb that <a href="https://platform.openai.com/docs/concepts" target="_blank" rel="noopener">1 token ≈ 4 characters ≈ 0.75 words</a>, and Gemini's <a href="https://ai.google.dev/gemini-api/docs/tokens" target="_blank" rel="noopener">263 tokens per second of video</a>. Hover a task for the reasoning.</p>
-      <div class="tbl"><table class="tasks"><thead><tr><th></th><th>Task</th><th>How often</th><th>Tokens in / out per task (assumed)</th><th>Cloud $/mo</th></tr></thead><tbody id="sTasks"></tbody></table></div>
-      <div class="grid" style="margin-top:12px">
-        <div><label class="check" style="margin-top:22px"><input type="checkbox" id="sSub" /> Count my monthly cloud spend (question 11) as savings</label></div>
-        <div><label for="sKwh">Electricity price, USD per kWh (optional)</label><input id="sKwh" type="number" min="0" step="0.01" placeholder="e.g. 0.20" /></div>
-        <div><label for="sWatts">Mac power while generating, W (optional)</label><input id="sWatts" type="number" min="0" step="1" placeholder="your measurement" /><div class="hint">No default: Apple doesn't publish a per-model AI-load figure. Measure it (e.g. with a wall meter).</div></div>
-        <div><label for="sHours">Hours of local AI per week (optional)</label><input id="sHours" type="number" min="0" step="0.5" placeholder="e.g. 5" /></div>
-      </div>
-      <div class="sumline" id="sSummary">Tick at least one task to see an estimate.</div>
-    </details>
-
-    <div class="cardout">
-      <div class="row" style="margin:14px 0 10px">
-        <div class="seg" role="radiogroup" aria-label="Card format"><label><input type="radio" name="wFmt" value="story" checked /><span>Stories 1080×1920</span></label><label><input type="radio" name="wFmt" value="wide" /><span>X / LinkedIn 1200×675</span></label></div>
-      </div>
-      <div class="canvaswrap"><canvas id="wCanvas" width="1080" height="1920" aria-label="Your AI Wrapped card"></canvas></div>
-      <div class="row" style="margin-top:12px">
-        <button class="btn" id="wDownload" type="button">Download PNG</button>
-        <button class="btn ghost" id="wCopyImg" type="button">Copy image</button>
-        <a class="btn ghost" id="wX" target="_blank" rel="noopener" href="#">Post on X</a>
-        <a class="btn ghost" id="wLinkedIn" target="_blank" rel="noopener" href="#">LinkedIn</a>
-        <button class="btn ghost" id="wCopyLi" type="button">Copy LinkedIn text</button>
-        <a class="btn ghost" id="wReddit" target="_blank" rel="noopener" href="#">Reddit</a>
-      </div>
-      <div class="hint" id="wMsg" role="status">X and LinkedIn can't attach an image from a link: download the PNG (or copy it) and attach it to your post.</div>
-      <details style="margin-top:10px"><summary class="small">Preview the post text</summary><pre class="posttext" id="wXText"></pre></details>
-      <details style="margin-top:6px"><summary class="small">How labels work</summary><ol class="small" id="wRules"></ol>
-        <p class="small">Rank pills ("faster than N% of … users") only appear when the leaderboard has at least 10 real results for the same Mac and model. Until then they're hidden.</p></details>
-    </div>
-  </section>
 
   <section class="card">
     <h2>Tested on a real M5 Max, 36 GB</h2>
-    <p class="small">M5 Max with 36 GB of unified memory. Apple only pairs 36 GB with the 32-core-GPU M5 Max (460GB/s, per Apple's MacBook Pro and Mac Studio specs). Sizes are what was observed on disk. No tokens/s measurements were taken, so none are shown.</p>
+    <p class="small">M5 Max with 36 GB of unified memory. Apple only pairs 36 GB with the 32-core-GPU M5 Max (460GB/s, per Apple's MacBook Pro and Mac Studio specs). Sizes are what was observed on disk. Speed was measured on 2026-12-07 for Qwen4-35B-A3B MLX 3-bit only (below); the other rows have no tok/s measurement, so none is shown.</p>
     <div class="tbl"><table>
       <thead><tr><th>Model</th><th>Runtime / quant</th><th>Size</th><th>Result</th></tr></thead>
       <tbody>
-        <tr><td>Qwen4-35B-A3B</td><td>MLX 3-bit</td><td>25 GB on disk</td><td><span class="tag ok">Runs</span></td></tr>
+        <tr><td>Qwen4-35B-A3B</td><td>MLX 3-bit</td><td>25 GB on disk</td><td><span class="tag ok">Runs</span> 41.7–55.4 tok/s measured, peak memory 25.4 GB</td></tr>
         <tr><td>Qwen4-35B-A3B</td><td>MLX 4-bit; official Ollama <code>qwen4</code> tag</td><td>–</td><td><span class="tag no">Did not fit in 36 GB</span></td></tr>
         <tr><td>MiniCPM-V 4.7 (video understanding)</td><td>MLX</td><td>22 GB</td><td><span class="tag ok">Runs</span></td></tr>
         <tr><td>Gemma 4 31B</td><td>MLX</td><td>17 GB</td><td><span class="tag ok">Runs</span></td></tr>
@@ -235,6 +263,7 @@
 <script src="auth.js"></script>
 <script src="ui.js"></script>
 <script src="wrapped.js"></script>
+<script src="hubwrapped.js"></script>
 <script src="card.js"></script>
 <script src="wrapped-ui.js"></script>
 </body>

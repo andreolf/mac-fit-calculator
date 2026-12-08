@@ -1,1 +1,16 @@
-[]
+[
+  {
+    "chip": "M5 Max (32-core GPU)",
+    "ram_gb": 36,
+    "model": "Qwen4-35B-A3B",
+    "quant": "MLX 3-bit",
+    "runtime": "MLX",
+    "tok_s": 42,
+    "peak_memory_gb": 25.4,
+    "outcome": "Ran fine",
+    "notes": "Measured run by the maintainer (andreolf) on 2026-12-07: 41.7–55.4 tok/s across runs; 42 tok/s (the low end, rounded) is listed. Peak memory 25.4 GB.",
+    "hf_user": "andreolf",
+    "source": "https://huggingface.co/andreolf",
+    "date": "2026-12-07"
+  }
+]

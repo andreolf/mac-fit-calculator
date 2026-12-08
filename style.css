@@ -89,3 +89,66 @@ a.btn{text-decoration:none;display:inline-block}
 
 .wrapped .qh { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--lime, #c6ff3d); margin: 14px 0 4px; }
 .seg label.off { opacity: .45; pointer-events: none; }
+
+/* ---------- Wrapped-first hero ---------- */
+.wrap>header{margin-bottom:8px}
+.wrap>header #authMsg:empty{display:none}
+.hero{display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"copy card" "flow card" "share card" "more card";grid-template-rows:auto auto auto 1fr;align-items:start;align-content:start;
+  margin-bottom:28px;border:1px solid #3f6212;border-radius:18px;padding:22px;background:radial-gradient(circle at 85% 0%,#c6ff3d22,transparent 55%),linear-gradient(180deg,#141a10,#10141b 60%)}
+.hero[data-stage=hub]{grid-template-areas:"copy card" "share card" "flow card" "more card"}
+.h-copy{grid-area:copy}.h-card{grid-area:card;position:sticky;top:12px;justify-self:center}.h-flow{grid-area:flow}.h-share{grid-area:share}.h-more{grid-area:more}
+.hero:not([data-stage=landing]) .h-copy{display:none}
+.hero[data-stage=done] .h-flow,.hero[data-stage=shared] .h-flow{display:none}
+.eyebrow{font-size:13px;font-weight:800;letter-spacing:.08em;color:var(--text)}
+.eyebrow b{background:#c6ff3d;color:#0a0d10;border-radius:7px;padding:2px 7px;margin-right:4px}
+.h-title{font-size:40px;line-height:1.05;margin:10px 0 8px;letter-spacing:-.03em;font-style:italic;font-weight:900}
+.h-sub{color:var(--muted);margin:0 0 14px;font-size:16px}
+.btn.primary{background:#c6ff3d;color:#0a0d10;border-color:#c6ff3d;font-weight:800}
+.btn.primary:hover{background:#d8ff70}
+.btn.big{font-size:17px;padding:14px 18px;border-radius:14px;white-space:normal;text-align:left;width:100%;max-width:440px;display:block}
+.h-alt{display:inline-block;margin-top:10px;font-weight:700;color:#c6ff3d;font-size:15px}
+#wCanvas{display:block;width:auto;height:min(calc(100vh - 110px),720px);max-width:100%;border-radius:14px;box-shadow:0 10px 40px #0008}
+.hero[data-fmt=wide] #wCanvas{height:auto;width:min(46vw,560px)}
+.stepbar{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#c6ff3d;margin-bottom:8px;min-height:20px}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer;font-size:14px;padding:4px 0}
+.macrow{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.mname{flex:0 0 96px;font-weight:800;font-size:14px}
+.taps{display:flex;flex-wrap:wrap;gap:7px}
+.tap{min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:15px;font-weight:600;cursor:pointer}
+.tap:hover{border-color:#c6ff3d}
+.tap.on{background:#c6ff3d;color:#0a0d10;border-color:#c6ff3d;font-weight:800}
+.tap:disabled{opacity:.4;cursor:default}
+.tap.ghost{border-style:dashed;color:var(--muted)}
+.tap .loc{font-style:normal;font-size:11px;color:#9bd61f;margin-left:2px}
+.tap.on .loc{color:#0a0d10}
+.muted{color:var(--muted);font-weight:500}
+.older{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.older select,.older input{flex:1 1 150px;width:auto}
+.sharerow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.sharerow .btn{font-size:15px;padding:10px 14px}
+.sharerow.small2{gap:14px}
+.seg.sm span{padding:5px 10px;font-size:13px}
+.h-more details>summary{cursor:pointer;font-weight:700;font-size:15px}
+.calc-head{margin:6px 0 16px}
+.h1like{font-size:24px;margin:0}
+@media (max-width:760px){
+  .hero{padding:14px;gap:10px 12px;grid-template-columns:1fr;grid-template-areas:"card" "flow" "share" "more"}
+  .hero[data-stage=hub]{grid-template-areas:"card" "share" "flow" "more"}
+  .hero[data-stage=landing]{grid-template-columns:minmax(0,1fr) 124px;grid-template-areas:"copy card" "flow flow" "more more"}
+  .h-card{position:static}
+  #wCanvas{height:40vh}
+  .hero[data-stage=landing] #wCanvas{height:auto;width:124px}
+  .hero[data-stage=step2] #wCanvas{height:28vh}
+  .hero[data-fmt=wide] #wCanvas,.hero[data-fmt=wide][data-stage] #wCanvas{width:100%;height:auto}
+  .h-title{font-size:27px;margin:6px 0}
+  .h-sub{font-size:14px;margin-bottom:10px}
+  .btn.big{font-size:15px;padding:11px 13px}
+  .h-alt{font-size:14px;margin-top:8px}
+  .tap{min-height:36px;padding:6px 11px;font-size:14px}
+  .mname{flex-basis:84px;font-size:13px}
+  .macrow{margin-bottom:4px}
+  .sharerow .btn{font-size:14px;padding:9px 12px}
+}
+.ready{font-size:22px;font-weight:900;font-style:italic;margin:0 0 10px;letter-spacing:-.02em}
+@media (max-width:760px){.hero{grid-template-rows:none}.ready{font-size:17px;margin-bottom:8px}}
+.hero[data-stage=shared] .sharerow:not(.small2),.hero[data-stage=shared] .seg.sm,.hero[data-stage=shared] #wMsg,.hero[data-stage=shared] .h-more{display:none}
+#makeYours{font-size:17px;padding:12px 20px}

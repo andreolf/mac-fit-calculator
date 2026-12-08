@@ -10,12 +10,17 @@ t("path selection", () => {
   assert.strictEqual(W.choosePath({ mac: "calc", freq: "never" }), "cloud");
   assert.strictEqual(W.choosePath({ mac: "calc", freq: "sometimes" }), "local");
   assert.strictEqual(W.choosePath({ mac: "calc", freq: "daily" }), "local");
+  // 3-tap flow: no frequency answer, so the picks decide
+  assert.strictEqual(W.choosePath({ mac: "set", local: true }), "local");
+  assert.strictEqual(W.choosePath({ mac: "set", local: false }), "cloud");
+  assert.strictEqual(W.choosePath({ mac: "set", local: false, freq: "daily" }), "local", "an explicit answer wins");
+  assert.strictEqual(W.choosePath({ mac: "none", local: true }), "nomac");
 });
 t("label rules, in priority order", () => {
   assert.strictEqual(L({ path: "nomac", bpw: 3.5 }), "MAC WINDOW SHOPPER");
   assert.strictEqual(L({ path: "cloud", spend: 20 }), "CLOUD MAXI");
   assert.strictEqual(L({ path: "cloud", spend: 19 }), "LOCAL CURIOUS");
-  assert.strictEqual(L({ path: "cloud" }), "LOCAL CURIOUS");
+  assert.strictEqual(L({ path: "cloud" }), "CLOUD MAXI", "cloud-only picks with no spend typed");
   assert.strictEqual(L({ bpw: 3.5, ctx: 262144 }), "QUANT GOBLIN");
   assert.strictEqual(L({ bpw: 4.5, ctx: 131072 }), "CONTEXT HOARDER");
   assert.strictEqual(L({ ctx: 65536, use: "video" }), "VIDEO WIZARD");
@@ -145,5 +150,48 @@ t("cardView: 2026 title + badge, year rows only when answered, savings line only
   const v2 = W.cardView(mk({ savings: { total: 5, names: ["coding"] }, rank: { text: "faster than 90% of M5 Max users" } }));
   assert.deepStrictEqual(v2.pills, ["FITS", "faster than 90% of M5 Max users"]); assert.ok(v2.lines[0].includes("(estimate)"));
   ["local", "cloud", "nomac"].forEach((p) => assert.deepStrictEqual(W.cardView(mk({ path: p, best: null, cheapest: null })).title, ["MY 2026 IN AI,", "WRAPPED."]));
+});
+t("3-tap flow: quick Mac list, fit from picks, community speed, share hash", () => {
+  const qm = W.quickMacs(M); assert.ok(qm.length >= 6 && qm.every((c) => c.ram.length));
+  assert.deepStrictEqual(qm.find((c) => c.id === "m5max32").ram, [36]);
+  const f = W.quickFit(M, H, { chipId: "m5max32", ram: 36, ais: ["Claude", "Qwen"] });
+  assert.strictEqual(f.model.id, "qwen4-35b-a3b"); assert.strictEqual(f.quant.id, "mlx3"); assert.strictEqual(f.source, "family"); assert.notStrictEqual(f.est.verdict, "nofit");
+  const g = W.quickFit(M, H, { chipId: "m5max32", ram: 36, ais: ["Gemma"] }); assert.ok(g.model.id.startsWith("gemma-4")); assert.strictEqual(g.source, "family");
+  const b = W.quickFit(M, H, { chipId: "m5max32", ram: 36, ais: ["ChatGPT"] }); assert.strictEqual(b.source, "best");
+  const nf = W.quickFit(M, H, { chipId: "m5max32", ram: 36, ais: [], modelId: "qwen4-35b-a3b", quantId: "mlx4" }); assert.strictEqual(nf.est.verdict, "nofit"); assert.strictEqual(nf.source, "chosen");
+  assert.strictEqual(W.quickFit(M, H, { chipId: "nope", ram: 36 }), null);
+  assert.ok(W.isLocalAI("qwen") && W.isLocalAI("gpt-oss") && !W.isLocalAI("ChatGPT") && !W.isLocalAI("Claude"));
+  const rows = [{ mac: "M5 Max (32-core GPU)", model: "Qwen4-35B-A3B", quant: "MLX 3-bit", tok_s: 42 }, { mac: "M5 Max (32-core GPU)", model: "Qwen4-35B-A3B", quant: "MLX 4-bit", tok_s: 1 }];
+  assert.deepStrictEqual(W.communitySpeed(rows, "M5 Max (32-core GPU)", "Qwen4-35B-A3B", "MLX 3-bit (3.5 bpw)"), { tok_s: 42, n: 1 });
+  assert.strictEqual(W.communitySpeed(rows, "M6", "Qwen4-35B-A3B", "MLX 3-bit (3.5 bpw)"), null);
+  const st = { mac: { chipId: "m5max32", ram: 36 }, ais: ["Claude", "Qwen"], word: "shipped", hub: "someone", extras: { tps: 42, quantId: "mlx3" } };
+  const h = W.encodeWrapped(st); assert.ok(h.startsWith("#w=1&mac=m5max32-36&ai=Claude%2CQwen&word=shipped&hub=someone"), h);
+  const d = W.decodeWrapped(h); assert.deepStrictEqual([d.mac, d.ais, d.word, d.hub, d.extras.tps, d.extras.quantId], [st.mac, st.ais, "shipped", "someone", 42, "mlx3"]);
+  assert.strictEqual(W.decodeWrapped("#chip=m5max32"), null);
+  assert.strictEqual(W.decodeWrapped("#w=1&mac=none").mac, "none");
+  assert.strictEqual(W.decodeWrapped("#w=1&hub=" + encodeURIComponent("<script>")).hub, null);
+});
+t("local card: community speed line only from real rows, empty stats hidden", () => {
+  const v = W.cardView(mk({ tps: null, community: { tok_s: 42, n: 1 }, q: { runtime: undefined, use: undefined } }));
+  assert.ok(v.lines[0].startsWith("Community-measured: 42 tok/s")); assert.ok(v.stats.every((s) => s[1] !== "–" && s[1] !== "none"));
+  assert.ok(!W.cardView(mk({ tps: 50, community: { tok_s: 42, n: 1 } })).lines.some((l) => l.includes("Community")), "own measurement wins");
+});
+const HW = require("../hubwrapped.js");
+const hubSum = { year: 2026, user: "someone", fullname: "Some One", avatar: null, joinedYear: 2024, followers: 3, likesAvailable: true,
+  liked: { total: 12, models: 5, recentModels: ["Qwen/Qwen4-35B-A3B", "mlx-community/Some-Model-4bit"], topOrgs: ["Qwen"], localShare: 0.4, moeShare: 0.2, localCount: 2 },
+  created: { models: 0, spaces: 3, datasets: 1, quantModels: 0, total: 4 }, label: { label: "SPACE BUILDER", subtitle: HW.LABELS["SPACE BUILDER"] }, errors: [] };
+t("hub card + share texts: only fetched stats, zeros hidden, no credit, ≤ 280", () => {
+  const c = { hub: hubSum, q: {}, path: undefined, label: hubSum.label, shareUrl: "https://x.example/#w=1&hub=someone" };
+  const v = W.cardView(c);
+  assert.strictEqual(v.label, "SPACE BUILDER"); assert.strictEqual(v.hero, "12 likes in 2026"); assert.deepStrictEqual(v.title, ["MY 2026 IN AI,", "WRAPPED."]);
+  assert.ok(!v.stats.some((s) => s[0] === "MODELS CREATED"), "zero hidden");
+  assert.deepStrictEqual(v.year.map((r) => r[0]), ["MODELS I LIKED IN 2026", "TOP ORGS I LIKED", "LOCAL-READY LIKES"]);
+  const x = W.xText(c); assert.ok(x.startsWith("my 2026 in AI, wrapped: I'm a SPACE BUILDER")); assert.ok(x.includes("> shipped 3 spaces, 1 dataset in 2026")); assert.ok(W.xLength(x) <= 280); assert.ok(!/francesco|#\w/i.test(x.split("\n").slice(0, -1).join("\n")));
+  const f = W.quickFit(M, H, { chipId: "m5max32", ram: 36, modelId: "qwen4-35b-a3b" });
+  const cf = Object.assign({}, c, { path: "cloud", fit: f, mac: { name: f.chip.name, ramGB: 36 }, word: "shipped" });
+  assert.ok(W.xText(cf).includes("> my M5 Max · 36 GB runs Qwen4-35B-A3B at MLX 3-bit"), W.xText(cf));
+  assert.ok(W.cardView(cf).year.some((r) => r[1] === "shipped"));
+  assert.ok(W.redditTitle(c).startsWith("[2026 wrapped] 3 Spaces, 1 dataset on Hugging Face"));
+  assert.ok(W.linkedinText(c).startsWith("My 2026 in AI, wrapped: apparently I'm a space builder on Hugging Face."));
 });
 console.log("\n" + n + " passed");

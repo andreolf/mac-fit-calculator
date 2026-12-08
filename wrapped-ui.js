@@ -1,32 +1,107 @@
+/* Wrapped-first hero: Connect Hugging Face (card fills itself from public Hub data) or 3 taps (Mac, AIs, one word).
+ * Everything else is optional under "Add more stats". The card redraws after every tap. */
 (function () {
   "use strict";
-  const M = window.MacFit, H = window.MacFitHub, W = window.MacFitWrapped, CARD = window.MacFitCard, UI = window.MacFitUI;
+  const M = window.MacFit, H = window.MacFitHub, W = window.MacFitWrapped, HW = window.MacFitHubWrapped, CARD = window.MacFitCard, UI = window.MacFitUI, AUTH = window.MacFitAuth;
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const radio = (name) => { const el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : null; };
+  const hero = $("wrapped");
+  const state = { mac: null, ais: [], word: null, hub: null, hubData: null, extras: {} };
+  let stage = "landing", shared = false;
+  window.MacFitTaps = 0; // counted for the Playwright time-to-card check
 
-  /* ---------- year-in-review quiz (all user-entered) ---------- */
   document.querySelectorAll(".wYear").forEach((el) => (el.textContent = W.YEAR));
-  const segHtml = (name, type, opts, checked) => opts.map(([v, t]) => '<label><input type="' + type + '" name="' + name + '" value="' + esc(v) + '"' + (v === checked ? " checked" : "") + " /><span>" + esc(t) + "</span></label>").join("");
-  $("yModels").innerHTML = segHtml("yModel", "checkbox", W.YEAR_MODELS.map((m) => [m, m]));
-  $("yTask").innerHTML = segHtml("yTask", "radio", W.YEAR_TASKS);
-  $("yFreq").innerHTML = segHtml("yFreq", "radio", Object.entries(W.YEAR_FREQ).map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)]));
-  $("yWord").innerHTML = segHtml("yWord", "radio", W.YEAR_WORDS.map((w) => [w, w]));
-  let pickOrder = []; // keep the order people tap models in, so "most used" reads the way they picked it
-  $("yModels").addEventListener("change", (e) => { const v = e.target.value; pickOrder = pickOrder.filter((x) => x !== v); if (e.target.checked) pickOrder.push(v); });
-  function yearInputs() {
-    const checked = new Set([...document.querySelectorAll('input[name="yModel"]:checked')].map((el) => el.value));
-    const picked = pickOrder.filter((v) => checked.has(v)).concat([...checked].filter((v) => !pickOrder.includes(v)));
-    const other = $("yOther").value.trim(); if (other) picked.push(other);
-    // enforce "up to 3": once 3 are chosen, the rest are disabled
-    const full = picked.length >= W.MAX_YEAR_MODELS;
-    document.querySelectorAll('input[name="yModel"]').forEach((el) => { el.disabled = full && !el.checked; el.parentElement.classList.toggle("off", el.disabled); });
-    $("yOther").disabled = full && !other;
-    $("yModelsHint").textContent = picked.length + " / " + W.MAX_YEAR_MODELS + " picked";
-    return W.yearSummary({ models: picked, task: radio("yTask"), freq: radio("yFreq"), word: radio("yWord"), first: $("yFirst").value });
-  }
 
-  /* ---------- savings UI ---------- */
+  /* ---------- step 1: Mac (one tap = chip + RAM) ---------- */
+  $("macGrid").innerHTML = W.quickMacs(M).map((c) => '<div class="macrow"><span class="mname">' + esc(c.short) + '</span><div class="taps">' +
+    c.ram.map((r) => '<button type="button" class="tap" data-mac="' + c.id + "-" + r + '">' + r + " GB</button>").join("") + "</div></div>").join("");
+  M.CHIPS.filter((c) => !Array.isArray(c.ram) && c.id !== "custom").forEach((c) => $("olderChip").insertAdjacentHTML("beforeend", '<option value="' + c.id + '">' + esc(c.name) + "</option>"));
+  M.RAM_SIZES.forEach((r) => $("olderRam").insertAdjacentHTML("beforeend", '<option value="' + r + '"' + (r === 16 ? " selected" : "") + ">" + r + " GB</option>"));
+  function setMac(v) {
+    state.mac = v === "none" ? "none" : (() => { const i = v.lastIndexOf("-"); return { chipId: v.slice(0, i), ram: +v.slice(i + 1) }; })();
+    if (stage === "landing") go("step2"); else render();
+  }
+  $("flow").addEventListener("click", (e) => { const b = e.target.closest("[data-mac]"); if (b) { window.MacFitTaps++; setMac(b.dataset.mac); } });
+  $("olderGo").addEventListener("click", () => $("olderBox").classList.toggle("hidden"));
+  $("olderUse").addEventListener("click", () => { window.MacFitTaps++; setMac($("olderChip").value + "-" + $("olderRam").value); });
+
+  /* ---------- step 2: AIs (up to 3) + one word ---------- */
+  $("aiChips").innerHTML = W.YEAR_MODELS.map((m) => '<button type="button" class="tap" data-ai="' + esc(m) + '">' + esc(m) + (W.isLocalAI(m) ? ' <i class="loc">local</i>' : "") + "</button>").join("");
+  $("wordChips").innerHTML = W.YEAR_WORDS.map((w) => '<button type="button" class="tap" data-word="' + esc(w) + '">' + esc(w) + "</button>").join("") + '<button type="button" class="tap ghost" id="wordOwn">✎ your own</button>';
+  $("aiChips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ai]"); if (!b) return; window.MacFitTaps++;
+    const v = b.dataset.ai, i = state.ais.indexOf(v);
+    if (i >= 0) state.ais.splice(i, 1); else if (state.ais.length < W.MAX_YEAR_MODELS) state.ais.push(v);
+    render();
+  });
+  $("wordChips").addEventListener("click", (e) => {
+    if (e.target.closest("#wordOwn")) { $("wordBox").classList.toggle("hidden"); $("wordCustom").focus(); return; }
+    const b = e.target.closest("[data-word]"); if (!b) return; window.MacFitTaps++;
+    state.word = b.dataset.word; go(state.hub ? stage : "done");
+  });
+  const useOwnWord = () => { const v = $("wordCustom").value.trim().slice(0, 20); if (v) { state.word = v; go(state.hub ? stage : "done"); } };
+  $("wordUse").addEventListener("click", useOwnWord); $("wordCustom").addEventListener("keydown", (e) => { if (e.key === "Enter") useOwnWord(); });
+
+  /* ---------- stages ---------- */
+  function go(s) {
+    stage = s; hero.dataset.stage = s;
+    $("step1").classList.toggle("hidden", !(s === "landing" || s === "hub"));
+    $("step2").classList.toggle("hidden", s !== "step2");
+    $("shareBar").classList.toggle("hidden", !(s === "done" || s === "hub" || s === "shared"));
+    $("stepBack").classList.toggle("hidden", s !== "step2");
+    $("stepLbl").textContent = s === "landing" ? "1 / 2 · Your Mac (one tap)" : s === "step2" ? "2 / 2 · Your " + W.YEAR : s === "hub" ? "Optional · add your Mac for a fit line" : "";
+    $("makeYours").classList.toggle("hidden", s !== "shared");
+    $("wEdit").classList.toggle("hidden", s === "shared" || s === "hub");
+    $("readyLine").textContent = s === "shared" ? "Someone shared their " + W.YEAR + " AI Wrapped. Make yours in 3 taps." : s === "hub" ? "Built from your public Hugging Face activity." : "Your card is ready. Share it 👇";
+    if (s !== "landing") { const top = hero.getBoundingClientRect().top + window.scrollY - 8; if (window.scrollY > top) window.scrollTo(0, top); }
+    render();
+  }
+  $("stepBack").addEventListener("click", () => go("landing"));
+  $("wEdit").addEventListener("click", () => go("step2"));
+  $("tapGo").addEventListener("click", (e) => { e.preventDefault(); $("flow").scrollIntoView({ behavior: "smooth", block: "center" }); });
+  $("makeYours").addEventListener("click", () => {
+    shared = false; window.MacFitWrappedOwnsHash = false; history.replaceState(null, "", location.pathname);
+    Object.assign(state, { mac: null, ais: [], word: null, hub: null, hubData: null, extras: {} }); resetExtras(); go("landing");
+  });
+
+  /* ---------- Hugging Face mode ---------- */
+  async function loadHub(user) {
+    $("hfMsg").textContent = "Reading your public Hugging Face activity…";
+    try {
+      const raw = await HW.fetchHub(fetch, user);
+      state.hub = user; state.hubData = HW.summarize(raw, W.YEAR);
+      $("hfMsg").textContent = state.hubData.errors.length ? "Some public data couldn't be loaded (" + state.hubData.errors.join(", ") + "), so those stats are hidden." : "";
+      if (!shared) go("hub"); else render();
+    } catch (e) { $("hfMsg").textContent = e.message + ". Try the 3-tap version below."; }
+  }
+  async function connect() {
+    const s = UI.session();
+    if (s) return loadHub(s.user.username);
+    if (!AUTH.available()) { $("hfMsg").textContent = "Sign-in works on the live Hugging Face Space. Here, use the 3 taps below."; return; }
+    try { const how = await AUTH.signIn("#w=1&go=hub"); if (how === "newtab") $("hfMsg").textContent = "Sign-in opened in a new tab. Continue there."; }
+    catch (e) { $("hfMsg").textContent = "Sign-in failed: " + e.message; }
+  }
+  $("hfGo").addEventListener("click", connect); $("hfGo2").addEventListener("click", connect);
+  document.addEventListener("macfit:auth", () => { const s = UI.session(); if (s && !state.hub && !shared && (stage === "landing" || stage === "hub")) loadHub(s.user.username); else render(); });
+
+  /* ---------- extras ("Add more stats") ---------- */
+  const fillSel = (id, opts) => ($(id).innerHTML = opts.map(([v, t]) => '<option value="' + esc(v) + '">' + esc(t) + "</option>").join(""));
+  fillSel("xModel", [["", "Auto (best fit for your Mac)"]].concat(M.MODELS.filter((m) => !m.custom).map((m) => [m.id, m.name])));
+  fillSel("xQuant", [["", "Auto (best that fits)"]].concat(M.QUANTS.filter((q) => q.bpw).map((q) => [q.id, q.name])));
+  fillSel("xTask", [["", "–"]].concat(W.YEAR_TASKS));
+  fillSel("xYearFreq", [["", "–"]].concat(Object.entries(W.YEAR_FREQ).map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)])));
+  const XF = { xTps: "tps", xModel: "modelId", xQuant: "quantId", xFreq: "freq", xRuntime: "runtime", xUse: "use", xTask: "task", xYearFreq: "yearFreq", xFirst: "first", wSpend: "spend" };
+  function readExtras() {
+    const e = {};
+    Object.entries(XF).forEach(([id, k]) => { const v = $(id).value.trim(); if (v === "") return; e[k] = ["tps", "spend"].includes(k) ? (+v > 0 ? +v : undefined) : v; });
+    state.extras = e;
+  }
+  function writeExtras(e) { Object.entries(XF).forEach(([id, k]) => { if (e[k] !== undefined) $(id).value = e[k]; }); }
+  function resetExtras() { Object.keys(XF).forEach((id) => ($(id).value = "")); $("wName").value = ""; }
+  $("more").addEventListener("input", () => { readExtras(); render(); }); $("more").addEventListener("change", () => { readExtras(); render(); });
+
+  /* ---------- savings (inside extras) ---------- */
   W.PRICES.forEach((p) => { const o = document.createElement("option"); o.value = p.id; o.textContent = p.id === "custom" ? p.name : p.vendor + " · " + p.name; $("sModel").appendChild(o); });
   $("sTasks").innerHTML = W.TASKS.map((t) => '<tr data-id="' + t.id + '" title="Assumption: ' + esc(t.why) + '"><td><input type="checkbox" class="tOn" aria-label="' + esc(t.name) + '" /></td><td>' + esc(t.name) +
     '</td><td><div class="io"><input type="number" class="tN" min="0" step="1" value="1" aria-label="times" /><select class="tPer"><option value="week">/ week</option><option value="day">/ day</option></select></div></td>' +
@@ -51,33 +126,54 @@
 
   /* ---------- compose ---------- */
   function user() {
+    if (state.hubData) { const h = state.hubData; return { name: h.fullname || h.user, handle: "@" + h.user, picture: h.avatar }; }
     const s = UI.session();
-    if (s) return { name: s.user.name || s.user.username, handle: "@" + s.user.username, picture: s.user.picture };
+    if (s && !shared) return { name: s.user.name || s.user.username, handle: "@" + s.user.username, picture: s.user.picture };
     const raw = $("wName").value.trim(); if (!raw) return null;
     const m = raw.match(/@[\w.-]+/), handle = m ? m[0] : null, name = raw.replace(/@[\w.-]+/, "").replace(/[·|,-]\s*$/, "").trim() || null;
     return { name: name || handle, handle: name ? handle : null };
   }
+  function blankView() {
+    return { title: ["MY " + W.YEAR + " IN AI,", "WRAPPED."], badge: String(W.YEAR), label: "YOUR ARCHETYPE", subtitle: "Pick your Mac to start. Three taps, no typing.",
+      hero: "Your card builds here", heroSub: "live, after every tap", stats: [], pills: [], lines: [], year: [], cta: "Get yours in 3 taps" };
+  }
   function compose() {
-    const lc = UI.lastCalc;
-    if (!lc) return null;
-    const q = { mac: radio("wMac"), freq: radio("wFreq"), use: radio("wUse"), runtime: radio("wRuntime"), spend: +$("wSpend").value || 0, tps: +$("wTps").value || 0 };
-    const path = W.choosePath(q);
-    const p = { ramGB: lc.ramGB, bwGBs: lc.bw, usablePct: lc.pct, ctx: lc.ctx, kvBytesPerElem: lc.kvq, overheadGB: lc.ovh };
-    const macName = lc.chip && lc.chip.id !== "custom" ? lc.chip.name : "Mac";
-    const c = { q, path, mac: { name: macName, ramGB: lc.ramGB },
-      model: { name: lc.modelName || "Custom model", id: lc.modelId, quant: lc.quantName, verdict: lc.est.verdict, headroomBytes: lc.est.headroom, needBytes: lc.est.need, usableBytes: lc.est.usable, ctx: lc.ctx },
-      tps: path === "local" && q.tps > 0 ? Math.round(q.tps * 10) / 10 : null, biggestDense: W.biggestDense4bit(M, lc.est.usable) };
-    if (path === "cloud") c.best = W.bestCurated(M, H, p);
-    if (path === "nomac") c.cheapest = W.cheapestMac(M, H, { usablePct: lc.pct, ctx: lc.ctx, kvBytesPerElem: lc.kvq, overheadGB: lc.ovh, total: lc.total, active: lc.active, attn: lc.attn });
-    c.label = W.labelFor({ path, spend: q.spend, bpw: lc.bpw, ctx: lc.ctx, use: q.use, ramGB: lc.ramGB, total: lc.total, active: lc.active, freq: q.freq });
-    c.rank = path === "local" ? W.rankPill(UI.lbRows, macName, lc.modelId || lc.modelName, c.tps) : null;
+    const e = state.extras, h = state.hubData;
+    if (!state.mac && !h) return null;
+    const localPick = state.ais.some(W.isLocalAI) || (h && h.liked.localCount > 0);
+    const signal = state.ais.length || h ? !!(localPick || e.tps > 0 || e.modelId) : undefined; // undefined until step 2: show the local fit by default
+    const q = { mac: state.mac === "none" ? "none" : "set", freq: e.freq, use: e.use, runtime: e.runtime, spend: e.spend || 0, tps: e.tps || 0, local: signal };
+    const c = { q, year: W.yearSummary({ models: state.ais, task: e.task, freq: e.yearFreq, first: e.first, word: state.word }), word: state.word, hub: h || null, user: user() };
+    const likedId = h ? HW.likedCurated(M, h, (state.hubData && state.hubData.liked.recentModels) || []) : null;
+    if (state.mac === "none") {
+      c.path = "nomac";
+      const fam = state.ais.flatMap((a) => W.FAMILY_MODELS[a] || []);
+      const mid = e.modelId || likedId || fam[0] || "qwen4-35b-a3b"; // the calculator's default model when nothing points elsewhere
+      const m = M.MODELS.find((x) => x.id === mid);
+      c.model = { name: m.name, id: m.id, ctx: W.QUICK_DEFAULTS.ctx };
+      c.cheapest = W.cheapestMac(M, H, Object.assign({}, W.QUICK_DEFAULTS, { total: m.total, active: m.active, attn: m.attn }));
+    } else if (state.mac) {
+      const fit = W.quickFit(M, H, { chipId: state.mac.chipId, ram: state.mac.ram, ais: state.ais, modelId: e.modelId || likedId, quantId: e.quantId });
+      if (fit) {
+        c.path = W.choosePath(q); c.fit = fit;
+        c.mac = { name: fit.chip.name, ramGB: state.mac.ram };
+        c.model = { name: fit.model.name, id: fit.model.id, quant: fit.quant.name, verdict: fit.est.verdict, headroomBytes: fit.est.headroom, needBytes: fit.est.need, usableBytes: fit.est.usable, ctx: W.QUICK_DEFAULTS.ctx };
+        c.biggestDense = W.biggestDense4bit(M, fit.est.usable);
+        c.tps = c.path === "local" && e.tps > 0 ? Math.round(e.tps * 10) / 10 : null;
+        if (c.path === "cloud") c.best = fit.est.verdict === "nofit" ? null : fit;
+        if (c.path === "local") {
+          c.community = W.communitySpeed(UI.lbRows, fit.chip.name, W.shortModel(fit.model.name), fit.quant.name);
+          c.rank = W.rankPill(UI.lbRows, fit.chip.name, fit.model.id, c.tps);
+        }
+        c.labelInputs = { path: c.path, spend: q.spend, bpw: fit.quant.bpw, ctx: W.QUICK_DEFAULTS.ctx, use: e.use, ramGB: state.mac.ram, total: fit.model.total, active: fit.model.active, freq: e.freq };
+      }
+    }
+    if (!c.path && !h) return null;
+    c.label = h ? h.label : W.labelFor(c.labelInputs || { path: c.path, spend: q.spend, use: e.use, freq: e.freq });
     const si = savingsInputs(), sv = W.savings(si); renderSavings(sv); c.savings = sv.total > 0 ? sv : null;
     const top = si.tasks.filter((t) => t.count > 0).sort((a, b) => b.count * (b.per === "day" ? 7 : 1) - a.count * (a.per === "day" ? 7 : 1))[0];
-    c.zeroLine = path === "local" && top ? W.TASKS.find((x) => x.id === top.id).zero : null;
-    c.year = yearInputs();
-    c.user = user();
-    const st = UI.stateToHash(UI.getState());
-    c.shareUrl = location.origin + location.pathname.replace(/index\.html$/, "") + st + "&card=1";
+    c.zeroLine = c.path === "local" && top ? W.TASKS.find((x) => x.id === top.id).zero : null;
+    c.shareUrl = location.origin + location.pathname.replace(/index\.html$/, "") + W.encodeWrapped(state);
     return c;
   }
 
@@ -88,17 +184,22 @@
     const img = new Image(); img.crossOrigin = "anonymous"; img.referrerPolicy = "no-referrer";
     img.onload = () => { avatarImg = img; schedule(); }; img.onerror = () => { avatarImg = null; }; img.src = src;
   }
+  function syncChips() {
+    document.querySelectorAll("#flow [data-mac]").forEach((b) => b.classList.toggle("on", state.mac === "none" ? b.dataset.mac === "none" : !!state.mac && b.dataset.mac === state.mac.chipId + "-" + state.mac.ram));
+    const full = state.ais.length >= W.MAX_YEAR_MODELS;
+    document.querySelectorAll("#aiChips [data-ai]").forEach((b) => { const on = state.ais.includes(b.dataset.ai); b.classList.toggle("on", on); b.disabled = full && !on; });
+    $("aiCount").textContent = "(" + state.ais.length + " / " + W.MAX_YEAR_MODELS + ")";
+    document.querySelectorAll("#wordChips [data-word]").forEach((b) => b.classList.toggle("on", b.dataset.word === state.word));
+    $("wNameBox").classList.toggle("hidden", !!(state.hubData || UI.session()));
+  }
   function render() {
-    raf = 0;
-    const lc = UI.lastCalc;
-    $("wMacName").textContent = lc && lc.chip ? (lc.chip.id === "custom" ? "custom Mac" : lc.chip.name.replace(/ \(.*\)$/, "")) + " · " + lc.ramGB + " GB" : "–";
-    $("wModelName").textContent = lc ? (lc.modelName || "Custom model") + " · " + lc.quantName : "Pick a model above first.";
-    $("wNameBox").classList.toggle("hidden", !!UI.session());
+    raf = 0; syncChips();
     const c = compose(); current = c;
-    if (!c) { $("wMsg").textContent = "Pick a Mac and a model above to make your card."; return; }
+    const fmt = radio("wFmt") || "story"; hero.dataset.fmt = fmt;
+    if (!c) { CARD.draw($("wCanvas"), blankView(), null, fmt); return; }
     if (c.user && c.user.picture) loadAvatar(c.user.picture);
     const u = c.user ? Object.assign({}, c.user, { img: c.user.picture && avatarImg ? avatarImg : null }) : null;
-    CARD.draw($("wCanvas"), W.cardView(c), u, radio("wFmt"));
+    CARD.draw($("wCanvas"), W.cardView(c), u, fmt);
     const links = W.shareLinks(c);
     $("wX").href = links.x; $("wLinkedIn").href = links.linkedin; $("wReddit").href = links.reddit;
     $("wXText").textContent = W.xText(c);
@@ -113,7 +214,7 @@
   $("wDownload").addEventListener("click", async () => {
     try {
       const b = await blob(), a = document.createElement("a");
-      a.href = URL.createObjectURL(b); a.download = "ai-wrapped-" + W.YEAR + "-" + (current ? current.path : "card") + "-" + radio("wFmt") + ".png";
+      a.href = URL.createObjectURL(b); a.download = "ai-wrapped-" + W.YEAR + "-" + (current ? (current.hub ? "hub" : current.path) : "card") + "-" + (radio("wFmt") || "story") + ".png";
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       $("wMsg").textContent = "PNG downloaded. Attach it to your post: X and LinkedIn can't pull the image from a link.";
     } catch (e) { $("wMsg").textContent = "Couldn't export the image: " + e.message; }
@@ -123,19 +224,22 @@
     try { const b = await blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); $("wMsg").textContent = "Image copied. Paste it into your post."; }
     catch (e) { $("wMsg").textContent = "Copy failed (" + e.message + "). Use Download PNG instead."; }
   });
-  $("wCopyLi").addEventListener("click", () => {
+  $("wLinkedIn").addEventListener("click", () => {
     if (!current) return; const t = W.linkedinText(current);
-    const ok = () => ($("wMsg").textContent = "LinkedIn text copied. Paste it into the post, then attach the PNG.");
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, () => window.prompt("Copy:", t)); else window.prompt("Copy:", t);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => ($("wMsg").textContent = "LinkedIn post text copied: paste it, then attach the PNG."), () => {});
   });
   $("wX").addEventListener("click", () => { $("wMsg").textContent = "Opening X. Attach the downloaded PNG to the post: X can't add the image from a link."; });
+  document.querySelectorAll('input[name="wFmt"]').forEach((el) => el.addEventListener("change", schedule));
   $("wRules").innerHTML = W.RULES.map((r) => "<li><b>" + esc(r[0]) + "</b>: " + esc(r[1]) + " · <i>" + esc(W.LABELS[r[0]]) + "</i></li>").join("");
-  $("wrapped").addEventListener("input", schedule); $("wrapped").addEventListener("change", schedule);
-  document.addEventListener("macfit:calc", schedule); document.addEventListener("macfit:auth", schedule);
-  if (window.MacFitSharedCard) {
-    $("sharedBanner").classList.remove("hidden");
-    $("sharedGo").addEventListener("click", (e) => { e.preventDefault(); $("wrapped").scrollIntoView({ behavior: "smooth" }); });
-  }
-  window.MacFitWrappedUI = { compose, render, get current() { return current; } };
-  render();
+  $("wHubRules").innerHTML = HW.RULES.map((r) => "<li><b>" + esc(r[0]) + "</b>: " + esc(r[1]) + " · <i>" + esc(HW.LABELS[r[0]]) + "</i></li>").join("");
+  document.addEventListener("macfit:lb", schedule);
+
+  /* ---------- start: a shared link opens straight into the card ---------- */
+  const init = W.decodeWrapped(window.MacFitInitialHash || "");
+  if (init && !/(^#|&)go=hub(&|$)/.test(window.MacFitInitialHash)) {
+    shared = true; Object.assign(state, { mac: init.mac, ais: init.ais, word: init.word, extras: init.extras }); writeExtras(init.extras);
+    go("shared");
+    if (init.hub) loadHub(init.hub);
+  } else go("landing");
+  window.MacFitWrappedUI = { compose, render, state, get current() { return current; }, get stage() { return stage; }, loadHub };
 })();

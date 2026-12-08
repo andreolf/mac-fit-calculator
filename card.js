@@ -84,7 +84,7 @@
   /* "Your year" block: a tinted box with the user's own year answers. First row (top models) is full width. */
   function yearBox(ctx, x, y, w, rows, s, rowH) {
     if (!rows.length) return 0;
-    const pad = 26 * s, full = rows[0][0].startsWith("TOP MODELS") ? [rows[0]] : [], rest = full.length ? rows.slice(1) : rows;
+    const pad = 26 * s, full = /MODELS/.test(rows[0][0]) ? [rows[0]] : [], rest = full.length ? rows.slice(1) : rows;
     const h = pad * 2 + full.length * rowH + Math.ceil(rest.length / 2) * rowH - 10 * s;
     ctx.fillStyle = "rgba(198,255,61,0.07)"; rr(ctx, x, y, w, h, 26 * s); ctx.fill(); ctx.strokeStyle = "rgba(198,255,61,0.35)"; ctx.lineWidth = 2; ctx.stroke();
     let yy = y + pad - 6 * s;
@@ -151,7 +151,7 @@
     // the user's year answers: top models, then task + one word
     const rows = [];
     const get = (k) => (yr.find((r) => r[0].includes(k)) || [])[1];
-    if (get("TOP MODELS")) rows.push(["TOP MODELS", get("TOP MODELS")]);
+    const mrow = yr.find((r) => r[0].includes("MODELS")); if (mrow) rows.push([mrow[0].replace(/ OF \d{4}$/, ""), mrow[1]]);
     const tw = [get("TOP TASK"), get("ONE WORD") ? "“" + get("ONE WORD") + "”" : null].filter(Boolean).join(" · ");
     if (tw) rows.push([get("TOP TASK") && get("ONE WORD") ? "TOP TASK · YEAR IN ONE WORD" : get("TOP TASK") ? "TOP TASK" : "YEAR IN ONE WORD", tw]);
     y += 12;

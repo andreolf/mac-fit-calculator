@@ -215,7 +215,7 @@
   }
   const stateToHash = (st) => "#" + new URLSearchParams(st).toString();
   function hashToState(h) { const st = {}; new URLSearchParams((h || "").replace(/^#/, "")).forEach((v, k) => { if (FIELDS.includes(k)) st[k] = v; }); return st; }
-  function updateHash() { const h = stateToHash(getState()); if (location.hash !== h) history.replaceState(null, "", h); }
+  function updateHash() { if (window.MacFitWrappedOwnsHash) return; const h = stateToHash(getState()); if (location.hash !== h) history.replaceState(null, "", h); } // a shared Wrapped link keeps its own hash
   function msg(t) { $("actionMsg").textContent = t; }
 
   function loadSaved() { try { const a = JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -343,7 +343,7 @@
     lbRows = r.rows;
     const chips = [...new Set(lbRows.map((x) => x.mac).filter(Boolean))].sort();
     chips.forEach((c) => opt($("lbChip"), c, c));
-    renderLeaderboard();
+    renderLeaderboard(); document.dispatchEvent(new CustomEvent("macfit:lb"));
     if (r.errors.length && !lbRows.length) $("communityBody").insertAdjacentHTML("beforeend", '<p class="small">Some sources couldn\'t be loaded right now: ' + esc(r.errors.join(", ")) + ".</p>");
   }
 

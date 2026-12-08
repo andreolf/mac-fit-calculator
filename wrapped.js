@@ -19,7 +19,7 @@
   const YEAR = 2026;
 
   /* Year-in-review quiz options. Everything on the card comes from what the user picks or types; nothing is inferred. */
-  const YEAR_MODELS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Cursor", "Perplexity", "Meta AI", "Le Chat", "DeepSeek", "Qwen", "Llama", "Gemma", "gpt-oss"];
+  const YEAR_MODELS = ["ChatGPT", "Claude", "Gemini", "Grok", "Copilot", "Cursor", "Perplexity", "Meta AI", "Le Chat", "DeepSeek", "Qwen", "Llama", "Gemma", "Mistral", "gpt-oss"];
   const MAX_YEAR_MODELS = 3;
   const YEAR_TASKS = [["coding", "Coding"], ["writing", "Writing"], ["research", "Research"], ["email", "Email + Slack"], ["summaries", "Summaries"], ["brainstorm", "Brainstorming"],
     ["learning", "Learning"], ["images", "Images / video"], ["agents", "Agents"], ["translate", "Translation"]];
@@ -113,7 +113,14 @@
   }
 
   /* ---------- paths and labels ---------- */
-  function choosePath(q) { return q.mac === "none" ? "nomac" : q.freq === "never" ? "cloud" : "local"; }
+  /* Path: no Mac -> nomac. Otherwise an explicit "how often do you run local AI" answer wins; without it, any local signal
+   * (an open-weights pick, a measured tok/s or a chosen local model) means local, else cloud. */
+  function choosePath(q) {
+    if (q.mac === "none") return "nomac";
+    if (q.freq === "never") return "cloud";
+    if (q.freq === "daily" || q.freq === "sometimes") return "local";
+    return q.local ? "local" : q.freq === undefined && q.local === undefined ? "local" : "cloud";
+  }
 
   const LABELS = {
     "MAC WINDOW SHOPPER": "Already picked the RAM. Just needs the Mac.",
@@ -130,8 +137,8 @@
   /* Rules, first match wins (shown in the UI as "how labels work"). */
   const RULES = [
     ["MAC WINDOW SHOPPER", "No Mac picked", (c) => c.path === "nomac"],
-    ["CLOUD MAXI", "Cloud only, and typed ≥ $20/mo cloud AI spend", (c) => c.path === "cloud" && c.spend >= 20],
-    ["LOCAL CURIOUS", "Cloud only (spend not typed or < $20), or runs local AI only sometimes with no other match", (c) => c.path === "cloud"],
+    ["CLOUD MAXI", "Cloud only (only cloud AIs picked, or 'never' runs local AI), unless a spend under $20/mo was typed", (c) => c.path === "cloud" && !(c.spend > 0 && c.spend < 20)],
+    ["LOCAL CURIOUS", "Cloud only with a typed spend under $20/mo", (c) => c.path === "cloud"],
     ["QUANT GOBLIN", "Runs a ≤ 3-bit quant (≤ 3.5 bits per weight)", (c) => c.bpw > 0 && c.bpw <= 3.5],
     ["CONTEXT HOARDER", "Context ≥ 128K tokens", (c) => c.ctx >= 131072],
     ["VIDEO WIZARD", "Main use is video / image", (c) => c.use === "video"],
@@ -139,7 +146,7 @@
     ["MOE ENJOYER", "Model is a mixture-of-experts (active < half of total params)", (c) => c.total > 0 && c.active < c.total * 0.5],
     ["TINY MODEL MONK", "Model under 10B params", (c) => c.total > 0 && c.total < 10e9],
     ["CLOUD REFUGEE", "Runs local AI daily (no other match)", (c) => c.freq === "daily"],
-    ["LOCAL CURIOUS", "Runs local AI sometimes (no other match)", () => true],
+    ["LOCAL CURIOUS", "Runs local AI, no other rule matched", () => true],
   ];
   function labelFor(c) {
     const r = RULES.find((x) => x[2](c));
@@ -159,6 +166,77 @@
       if (b && (!best || m.total > best.model.total)) best = { model: m, quant: b.quant, est: b.est };
     }
     return best;
+  }
+  /* ---------- 3-tap flow ---------- */
+  /* Open-weights families among the year picks: picking one counts as a local-AI signal. */
+  const LOCAL_AIS = ["Qwen", "Llama", "Gemma", "gpt-oss", "DeepSeek", "Mistral"];
+  /* Picks that map to curated models in app.js (the only ones with verified configs). Other families fall back to the best curated fit. */
+  const FAMILY_MODELS = { Qwen: ["qwen4-35b-a3b"], Gemma: ["gemma-4-31b", "gemma-4-26b-a4b"] };
+  const isLocalAI = (name) => LOCAL_AIS.some((x) => x.toLowerCase() === String(name || "").trim().toLowerCase());
+  /* Quick Mac picker: current lineup (chips with Apple-listed memory configs), one tap = chip + RAM. */
+  function quickMacs(M) {
+    const short = { "M5 Max (32-core GPU)": "M5 Max 32c", "M5 Max (40-core GPU)": "M5 Max 40c" };
+    return M.CHIPS.filter((c) => Array.isArray(c.ram)).map((c) => ({ id: c.id, name: c.name, short: short[c.name] || c.name, ram: c.ram.slice() }));
+  }
+  const QUICK_DEFAULTS = { usablePct: 75, ctx: 8192, kvBytesPerElem: 2, overheadGB: 0 }; // the calculator's own defaults
+  /* Pick the model + quant for the card: the chosen local model if any, else the largest curated model from a picked family
+   * that fits, else the largest curated model that fits. If nothing fits, the smallest candidate at the lowest quant (verdict: nofit). */
+  function quickFit(M, H, o) {
+    const chip = M.CHIPS.find((c) => c.id === o.chipId); if (!chip || !(o.ram > 0)) return null;
+    const p = Object.assign({}, QUICK_DEFAULTS, { ramGB: o.ram, bwGBs: M.chipBandwidth(chip, o.ram) });
+    const curated = M.MODELS.filter((x) => !x.custom && x.total);
+    let cands, source;
+    if (o.modelId && curated.some((m) => m.id === o.modelId)) { cands = curated.filter((m) => m.id === o.modelId); source = "chosen"; }
+    else {
+      const fam = [...new Set((o.ais || []).flatMap((a) => FAMILY_MODELS[a] || []))];
+      cands = fam.length ? curated.filter((m) => fam.includes(m.id)) : curated; source = fam.length ? "family" : "best";
+    }
+    const quants = o.quantId ? M.QUANTS.filter((q) => q.id === o.quantId && q.bpw) : ladder(M);
+    let best = null;
+    for (const m of cands) {
+      const b = H.bestQuant(M, Object.assign({}, p, { total: m.total, active: m.active, attn: m.attn }), quants, M.TIGHT_FRACTION);
+      if (b && (!best || m.total > best.model.total)) best = { model: m, quant: b.quant, est: b.est };
+    }
+    if (!best) {
+      const m = cands.slice().sort((a, b) => a.total - b.total)[0], q = quants[quants.length - 1];
+      best = { model: m, quant: q, est: M.estimate(Object.assign({}, p, { total: m.total, active: m.active, attn: m.attn, bpw: q.bpw })) };
+    }
+    return Object.assign(best, { chip, p, source });
+  }
+  /* Community speed for exactly this Mac + model + quant (real leaderboard rows only). */
+  function communitySpeed(rows, macName, model, quantName) {
+    const norm = (s) => String(s || "").toLowerCase().replace(/^.*\//, "").replace(/ \(.*\)$/, "").trim();
+    const q = norm(quantName).replace(/ \(.*$/, "");
+    const hits = (rows || []).filter((r) => r.tok_s > 0 && r.mac === macName && norm(r.model) === norm(model) && norm(r.quant).startsWith(q));
+    if (!hits.length) return null;
+    const v = hits.map((r) => r.tok_s).sort((a, b) => a - b), mid = v[Math.floor((v.length - 1) / 2)];
+    return { tok_s: mid, n: hits.length };
+  }
+  /* Share-link state for the Wrapped card (its own hash keys, prefixed so they never clash with the calculator's). */
+  const HASH_KEYS = ["w", "mac", "ai", "word", "hub", "tps", "m", "q", "task", "freq", "yf", "first", "rt", "use", "spend"];
+  function encodeWrapped(s) {
+    const u = new URLSearchParams(); u.set("w", "1");
+    if (s.mac === "none") u.set("mac", "none"); else if (s.mac && s.mac.chipId) u.set("mac", s.mac.chipId + "-" + s.mac.ram);
+    if (s.ais && s.ais.length) u.set("ai", s.ais.join(","));
+    if (s.word) u.set("word", s.word);
+    if (s.hub) u.set("hub", s.hub);
+    const e = s.extras || {};
+    [["tps", e.tps], ["m", e.modelId], ["q", e.quantId], ["task", e.task], ["freq", e.freq], ["yf", e.yearFreq], ["first", e.first], ["rt", e.runtime], ["use", e.use], ["spend", e.spend]]
+      .forEach(([k, v]) => { if (v !== undefined && v !== null && v !== "" && v !== 0) u.set(k, String(v)); });
+    return "#" + u.toString();
+  }
+  function decodeWrapped(hash) {
+    const u = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+    if (u.get("w") !== "1") return null;
+    const s = { mac: null, ais: [], word: null, hub: null, extras: {} }, mac = u.get("mac");
+    if (mac === "none") s.mac = "none"; else if (mac && /^[\w]+-\d+$/.test(mac)) { const i = mac.lastIndexOf("-"); s.mac = { chipId: mac.slice(0, i), ram: +mac.slice(i + 1) }; }
+    if (u.get("ai")) s.ais = u.get("ai").split(",").map((x) => x.trim().slice(0, 24)).filter(Boolean).slice(0, MAX_YEAR_MODELS);
+    if (YEAR_WORDS.includes(u.get("word")) || (u.get("word") && u.get("word").length <= 20)) s.word = u.get("word");
+    if (u.get("hub") && /^[\w.-]{1,64}$/.test(u.get("hub"))) s.hub = u.get("hub");
+    const n = (k) => (u.get(k) && isFinite(+u.get(k)) && +u.get(k) > 0 ? +u.get(k) : undefined);
+    s.extras = { tps: n("tps"), modelId: u.get("m") || undefined, quantId: u.get("q") || undefined, task: u.get("task") || undefined, freq: u.get("freq") || undefined,
+      yearFreq: u.get("yf") || undefined, first: u.get("first") ? u.get("first").slice(0, 32) : undefined, runtime: u.get("rt") || undefined, use: u.get("use") || undefined, spend: n("spend") };
+    return s;
   }
   /* Smallest current Mac config (by memory, then chip order in app.js) that fits the model. No prices. */
   function cheapestMac(M, H, p) {
@@ -195,6 +273,7 @@
   /* inp: { q, path, label, mac:{name, ramGB}, model:{name, quant, verdict, headroomBytes, needBytes, usableBytes, ctx}, tps,
    *        best (cloud), cheapest (nomac), biggestDense, savings, zeroLine, rank, user, shareUrl } */
   function xText(c) {
+    if (c.hub) return xTextHub(c);
     const yr = c.year || yearSummary(), Y = "my " + YEAR + " in AI, wrapped";
     const runtime = c.q.runtime && c.q.runtime !== "none" ? (RUNTIME_TAG[c.q.runtime] || RUNTIME_NAME[c.q.runtime]) : null;
     const save = c.savings && c.savings.total > 0 ? (c.path === "nomac" ? "> a mac could save me ~" : "> could save ~") + money(c.savings.total) + "/mo" + (c.savings.names && c.savings.names.length ? " on " + c.savings.names.join(" + ") : "") + " (estimate)" : null;
@@ -214,6 +293,7 @@
         hook = Y + " 🎁";
         add(10, "> " + chip(c.mac.name) + ", " + c.mac.ramGB + " GB: " + shortModel(m.name) + " (" + shortQuant(m.quant) + ")" + (c.tps > 0 ? " at " + c.tps + " tok/s" : ", fits with " + gb(m.headroomBytes) + " GB left"));
         if (c.zeroLine) add(4, "> " + c.zeroLine);
+        if (c.community && !(c.tps > 0)) add(7, "> community-measured: " + c.community.tok_s + " tok/s on this setup");
         end = "can your mac beat this?";
       }
       if (runtime) add(5, "> runtime: " + runtime);
@@ -240,7 +320,30 @@
     while (xLength(build(keep)) > X_LIMIT && keep.length > 1) { const low = keep.reduce((a, x) => (x[0] < a[0] ? x : a)); keep = keep.filter((x) => x !== low); }
     return build(keep);
   }
+  function fitTrim(hook, L, end, tail) {
+    const build = (keep) => [hook, "", ...L.filter((x) => keep.includes(x)).map((x) => x[1]), "", end, "", ...tail].join("\n");
+    let keep = L.slice();
+    while (xLength(build(keep)) > X_LIMIT && keep.length > 1) { const low = keep.reduce((a, x) => (x[0] < a[0] ? x : a)); keep = keep.filter((x) => x !== low); }
+    return build(keep);
+  }
+  function xTextHub(c) {
+    const h = c.hub, cr = h.created, L = [], add = (p, l) => { if (l) L.push([p, l]); };
+    const made = [cr.spaces > 0 && plural(cr.spaces, "space"), cr.models > 0 && plural(cr.models, "model"), cr.datasets > 0 && plural(cr.datasets, "dataset")].filter(Boolean);
+    if (made.length) add(9, "> shipped " + made.join(", ") + " in " + YEAR);
+    if (h.liked.total > 0) add(7, "> " + plural(h.liked.total, "like") + " in " + YEAR + (h.liked.recentModels.length ? " (latest: " + repoShort(h.liked.recentModels[0]) + ")" : ""));
+    if (h.liked.topOrgs.length) add(5, "> top orgs I liked: " + h.liked.topOrgs.join(", "));
+    const fl = hubFitLine(c); if (fl) add(8, "> " + fl.charAt(0).toLowerCase() + fl.slice(1));
+    if (c.word) add(6, "> " + YEAR + " in one word: " + c.word);
+    if (h.joinedYear) add(3, "> on the hub since " + h.joinedYear);
+    return fitTrim("my " + YEAR + " in AI, wrapped: I'm a " + h.label.label + " 🤗", L, "what did your " + YEAR + " look like?", ["get your " + YEAR + " AI wrapped on @huggingface", c.shareUrl || SPACE_URL]);
+  }
   function linkedinText(c) {
+    if (c.hub) {
+      const h = c.hub, cr = h.created, made = [cr.spaces > 0 && plural(cr.spaces, "Space"), cr.models > 0 && plural(cr.models, "model"), cr.datasets > 0 && plural(cr.datasets, "dataset")].filter(Boolean);
+      return "My " + YEAR + " in AI, wrapped: apparently I'm a " + h.label.label.toLowerCase() + " on Hugging Face." + (made.length ? " This year I shipped " + made.join(", ") + "." : "") +
+        (h.liked.total > 0 ? " I liked " + plural(h.liked.total, "repo") + (h.liked.recentModels.length ? ", most recently " + h.liked.recentModels.slice(0, 2).map(repoShort).join(" and ") : "") + "." : "") +
+        (hubFitLine(c) ? " " + hubFitLine(c) + "." : "") + "\n\nMake your own " + YEAR + " AI wrapped: " + (c.shareUrl || SPACE_URL);
+    }
     const yr = c.year || yearSummary(), url = c.shareUrl || SPACE_URL;
     const intro = "My " + YEAR + " in AI, wrapped." + (yr.models.length ? " The models I used most: " + yr.models.join(", ") + "." : "") + (yr.task ? " Top task: " + yr.task.toLowerCase() + "." : "") +
       (yr.word ? " " + YEAR + " in one word: " + yr.word + "." : "") + "\n\n";
@@ -256,6 +359,8 @@
     return intro + body;
   }
   function redditTitle(c) {
+    if (c.hub) { const cr = c.hub.created, made = [cr.spaces > 0 && plural(cr.spaces, "Space"), cr.models > 0 && plural(cr.models, "model"), cr.datasets > 0 && plural(cr.datasets, "dataset")].filter(Boolean);
+      return "[" + YEAR + " wrapped] " + (made.length ? made.join(", ") + " on Hugging Face this year" : plural(c.hub.liked.total, "like") + " on Hugging Face this year") + (hubFitLine(c) ? "; " + hubFitLine(c) : ""); }
     return "[" + YEAR + " wrapped] " + redditBase(c);
   }
   function redditBase(c) {
@@ -279,7 +384,43 @@
 
 
   /* View model for the canvas card. stats: up to 8 [label, value]; pills: lime rank/verdict pills; lines: extra lines. */
+  /* Hub mode: only stats that came back from the public API. Zero counts are hidden (boring, not missing). */
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many || one + "s");
+  const repoShort = (n) => String(n).split("/").pop();
+  function hubFitLine(c) {
+    if (c.path !== "nomac" && c.fit) return "My " + chip(c.mac.name) + " · " + c.mac.ramGB + " GB " + (c.fit.est.verdict === "nofit" ? "can't run " : "runs ") + shortModel(c.fit.model.name) + " at " + shortQuant(c.fit.quant.name);
+    if (c.path === "nomac" && c.cheapest) return "Smallest Mac for " + shortModel(c.model.name) + ": " + chip(c.cheapest.chip.name) + " · " + c.cheapest.ram + " GB";
+    return null;
+  }
+  function hubView(c) {
+    const h = c.hub, Y = h.year, v = { label: h.label.label, subtitle: h.label.subtitle, stats: [], pills: [], lines: [], badge: String(YEAR), year: [], title: ["MY " + YEAR + " IN AI,", "WRAPPED."] };
+    const cr = h.created;
+    if (h.liked.total > 0) { v.hero = plural(h.liked.total, "like") + " in " + Y; v.heroSub = "on Hugging Face as @" + h.user; }
+    else if (cr.total > 0) { v.hero = plural(cr.total, "repo") + " created in " + Y; v.heroSub = "on Hugging Face as @" + h.user; }
+    else { v.hero = "@" + h.user; v.heroSub = h.joinedYear ? "on Hugging Face since " + h.joinedYear : "on Hugging Face"; }
+    if (h.liked.recentModels && h.liked.recentModels.length) v.year.push(["MODELS I LIKED IN " + Y, h.liked.recentModels.slice(0, 2).map((n) => { const s = repoShort(n); return s.length > 22 ? s.slice(0, 21) + "…" : s; }).join(" · ")]);
+    if (h.liked.topOrgs && h.liked.topOrgs.length) v.year.push(["TOP ORGS I LIKED", h.liked.topOrgs.join(" · ")]);
+    if (h.liked.localCount > 0) v.year.push(["LOCAL-READY LIKES", h.liked.localCount + " of " + h.liked.models + " models"]);
+    if (c.word) v.year.push([Y + " IN ONE WORD", c.word]);
+    if (cr.spaces > 0) v.stats.push(["SPACES CREATED", String(cr.spaces)]);
+    if (cr.models > 0) v.stats.push(["MODELS CREATED", String(cr.models)]);
+    if (cr.datasets > 0) v.stats.push(["DATASETS CREATED", String(cr.datasets)]);
+    if (h.liked.models > 0) v.stats.push(["MODELS LIKED", String(h.liked.models)]);
+    if (h.joinedYear) v.stats.push(["ON THE HUB SINCE", String(h.joinedYear)]);
+    if (h.followers > 0) v.stats.push(["FOLLOWERS", String(h.followers)]);
+    if (c.path !== "nomac" && c.fit) {
+      v.stats.unshift(["MAC", chip(c.mac.name) + " · " + c.mac.ramGB + " GB"]);
+      v.pills.push(c.fit.est.verdict === "nofit" ? "DOESN'T FIT" : "FITS");
+    }
+    v.stats = v.stats.slice(0, 8);
+    const fl = hubFitLine(c); if (fl) v.lines.push(fl);
+    if (c.community) v.lines.push("Community-measured: " + c.community.tok_s + " tok/s on this setup (" + plural(c.community.n, "run") + ")");
+    else if (c.tps > 0) v.lines.push("Measured " + c.tps + " tok/s on my Mac");
+    v.cta = "What did your " + Y + " on the Hub look like?";
+    return v;
+  }
   function cardView(c) {
+    if (c.hub) return hubView(c);
     const v = { label: c.label.label, subtitle: c.label.subtitle, stats: [], pills: [], lines: [], badge: String(YEAR), year: [] };
     const yr = c.year || yearSummary();
     if (yr.models.length) v.year.push(["TOP MODELS OF " + YEAR, yr.models.join(" · ")]);
@@ -319,11 +460,13 @@
         ["MAIN USE", use], ["CURRENT SETUP", "No Mac"]];
       v.cta = "Which Mac should you get?";
     }
+    if (c.path === "local" && c.community && !(c.tps > 0)) v.lines.unshift("Community-measured: " + c.community.tok_s + " tok/s on this exact setup (" + plural(c.community.n, "run") + ")");
+    v.stats = v.stats.filter((s) => s[1] !== "–" && s[1] !== "none");
     if (c.savings && c.savings.total > 0) v.lines.push((c.path === "nomac" ? "A Mac could save ~" : "Could save ~") + money(c.savings.total) + "/mo running " + (c.savings.names && c.savings.names.length ? c.savings.names.join(" + ") : "it") + " locally (estimate)");
     return v;
   }
 
-  const api = { cardView, YEAR, YEAR_MODELS, MAX_YEAR_MODELS, YEAR_TASKS, YEAR_FREQ, YEAR_WORDS, yearSummary, xLength, X_LIMIT, SPACE_URL, SPACE_SHORT, READ, PRICES, priceFor, TASKS, taskCosts, electricity, savings, choosePath, LABELS, RULES, labelFor, ladder, biggestDense4bit, bestCurated, cheapestMac,
+  const api = { hubView, xTextHub, hubFitLine, cardView, LOCAL_AIS, FAMILY_MODELS, isLocalAI, quickMacs, quickFit, communitySpeed, encodeWrapped, decodeWrapped, HASH_KEYS, QUICK_DEFAULTS, YEAR, YEAR_MODELS, MAX_YEAR_MODELS, YEAR_TASKS, YEAR_FREQ, YEAR_WORDS, yearSummary, xLength, X_LIMIT, SPACE_URL, SPACE_SHORT, READ, PRICES, priceFor, TASKS, taskCosts, electricity, savings, choosePath, LABELS, RULES, labelFor, ladder, biggestDense4bit, bestCurated, cheapestMac,
     MIN_BUCKET, rankPill, xText, linkedinText, redditTitle, shareLinks, shortModel, shortQuant, gb, money, RUNTIME_NAME };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.MacFitWrapped = api;
 })(typeof window !== "undefined" ? window : globalThis);

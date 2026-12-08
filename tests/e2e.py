@@ -1,5 +1,5 @@
 # Run: python3 -m http.server 8765 (in repo root) then python3 tests/e2e.py
-import json, urllib.parse, sys
+import re, json, urllib.parse, sys
 from playwright.sync_api import sync_playwright
 BASE = "http://localhost:8765/"
 errs = []
@@ -80,6 +80,11 @@ with sync_playwright() as p:
     p4.route("https://huggingface.co/oauth/token", token)
     p4.route("https://huggingface.co/oauth/userinfo", lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"},
         body=json.dumps({"sub": "1", "name": "Test User", "preferred_username": "testuser", "picture": "http://localhost:8765/avatar.png", "profile": "https://huggingface.co/testuser"})))
+    # public Hub data for the auto-built Wrapped card (mocked so the test doesn't depend on a real "testuser")
+    hubj = lambda body: (lambda r: r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(body)))
+    p4.route("https://huggingface.co/api/users/testuser/overview", hubj({"fullname": "Test User", "avatarUrl": "http://localhost:8765/avatar.png", "createdAt": "2024-01-01T00:00:00.000Z", "numFollowers": 1}))
+    p4.route("https://huggingface.co/api/users/testuser/likes", hubj([{"createdAt": "2026-05-01T00:00:00.000Z", "repo": {"name": "Qwen/Qwen4-35B-A3B", "type": "model"}}]))
+    p4.route(re.compile(r"https://huggingface\.co/api/(models|spaces|datasets)\?author=testuser.*"), hubj([]))
     p4.route("**/avatar.png", lambda r: r.fulfill(status=200, content_type="image/png", body=bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")))
     commit = {}
     def commit_route(route):
