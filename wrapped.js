@@ -332,7 +332,9 @@
     if (made.length) add(9, "> shipped " + made.join(", ") + " in " + YEAR);
     if (h.liked.total > 0) add(7, "> " + plural(h.liked.total, "like") + " in " + YEAR + (h.liked.recentModels.length ? " (latest: " + repoShort(h.liked.recentModels[0]) + ")" : ""));
     if (h.liked.topOrgs.length) add(5, "> top orgs I liked: " + h.liked.topOrgs.join(", "));
-    const fl = hubFitLine(c); if (fl) add(8, "> " + fl.charAt(0).toLowerCase() + fl.slice(1));
+    let fl = hubFitLine(c);
+    if (fl && c.fit && c.fit.est.verdict !== "nofit") fl += c.tps > 0 ? " at " + c.tps + " tok/s (measured)" : c.community ? " at " + c.community.tok_s + " tok/s (community-measured)" : "";
+    if (fl) add(8, "> " + fl.charAt(0).toLowerCase() + fl.slice(1));
     if (c.word) add(6, "> " + YEAR + " in one word: " + c.word);
     if (h.joinedYear) add(3, "> on the hub since " + h.joinedYear);
     return fitTrim("my " + YEAR + " in AI, wrapped: I'm a " + h.label.label + " 🤗", L, "what did your " + YEAR + " look like?", ["get your " + YEAR + " AI wrapped on @huggingface", c.shareUrl || SPACE_URL]);
@@ -392,20 +394,45 @@
     if (c.path === "nomac" && c.cheapest) return "Smallest Mac for " + shortModel(c.model.name) + ": " + chip(c.cheapest.chip.name) + " · " + c.cheapest.ram + " GB";
     return null;
   }
+  /* Big lime hero stat, in priority order (first that applies wins):
+   *  1. tok/s: the user's own measurement, or a real community measurement for this exact Mac + model + quant;
+   *  2. Hub mode: the most impressive 2026 count among Spaces / models / datasets created (the archetype's own kind first);
+   *  3. a fit line when a Mac is picked and the model fits ("Runs a 35B model locally", size from the model's name);
+   *  4. Hub mode: likes in 2026.
+   * Counts under 3 never become the hero: with nothing left, the hero is dropped and the archetype carries the card. */
+  const HERO_MIN = 3;
+  const sizeFromName = (name) => { const m = /(?:^|[\s-])(\d+(?:\.\d+)?)B(?:$|[\s-])/i.exec(shortModel(name)); return m ? m[1] + "B" : null; };
+  function heroStat(c) {
+    const fit = c.fit || (c.path === "local" && c.model && c.model.quant ? { model: { name: c.model.name }, quant: { name: c.model.quant }, est: { verdict: c.model.verdict } } : null);
+    const fits = !!fit && fit.est.verdict !== "nofit" && c.path !== "nomac";
+    const setup = fit ? shortModel(fit.model.name) + " · " + shortQuant(fit.quant.name) : "";
+    if (c.tps > 0 && fits) return { kind: "tps", hero: c.tps + " tok/s", heroSub: "measured on my Mac · " + setup };
+    if (c.community && fits) return { kind: "community", hero: c.community.tok_s + " tok/s", heroSub: "community-measured on this exact setup · " + setup };
+    const h = c.hub;
+    if (h) {
+      const pref = { "SPACE BUILDER": "spaces", "MODEL MAKER": "models", "QUANT SMITH": "models", "DATASET DIGGER": "datasets" }[h.label.label];
+      const names = { spaces: ["Space", "Spaces"], models: ["model", "models"], datasets: ["dataset", "datasets"] };
+      const cands = ["spaces", "models", "datasets"].map((k) => [k, h.created[k] || 0]).filter((x) => x[1] >= HERO_MIN)
+        .sort((a, b) => (b[0] === pref) - (a[0] === pref) || b[1] - a[1]);
+      if (cands.length) { const [k, n] = cands[0]; return { kind: "created:" + k, hero: n + " " + names[k][1] + " shipped in " + h.year, heroSub: "on Hugging Face as @" + h.user }; }
+    }
+    if (fits) { const s = sizeFromName(fit.model.name); return { kind: "fit", hero: s ? "Runs a " + s + " model locally" : "Runs " + shortModel(fit.model.name) + " locally", heroSub: setup + " on " + chip(c.mac.name) + " · " + c.mac.ramGB + " GB" }; }
+    if (h && h.liked.total >= HERO_MIN) return { kind: "likes", hero: h.liked.total + " likes in " + h.year, heroSub: "on Hugging Face as @" + h.user };
+    return null;
+  }
   function hubView(c) {
     const h = c.hub, Y = h.year, v = { label: h.label.label, subtitle: h.label.subtitle, stats: [], pills: [], lines: [], badge: String(YEAR), year: [], title: ["MY " + YEAR + " IN AI,", "WRAPPED."] };
     const cr = h.created;
-    if (h.liked.total > 0) { v.hero = plural(h.liked.total, "like") + " in " + Y; v.heroSub = "on Hugging Face as @" + h.user; }
-    else if (cr.total > 0) { v.hero = plural(cr.total, "repo") + " created in " + Y; v.heroSub = "on Hugging Face as @" + h.user; }
-    else { v.hero = "@" + h.user; v.heroSub = h.joinedYear ? "on Hugging Face since " + h.joinedYear : "on Hugging Face"; }
+    const hs = heroStat(c); v.heroKind = hs ? hs.kind : null;
+    if (hs) { v.hero = hs.hero; v.heroSub = hs.heroSub; }
     if (h.liked.recentModels && h.liked.recentModels.length) v.year.push(["MODELS I LIKED IN " + Y, h.liked.recentModels.slice(0, 2).map((n) => { const s = repoShort(n); return s.length > 22 ? s.slice(0, 21) + "…" : s; }).join(" · ")]);
     if (h.liked.topOrgs && h.liked.topOrgs.length) v.year.push(["TOP ORGS I LIKED", h.liked.topOrgs.join(" · ")]);
     if (h.liked.localCount > 0) v.year.push(["LOCAL-READY LIKES", h.liked.localCount + " of " + h.liked.models + " models"]);
     if (c.word) v.year.push([Y + " IN ONE WORD", c.word]);
-    if (cr.spaces > 0) v.stats.push(["SPACES CREATED", String(cr.spaces)]);
-    if (cr.models > 0) v.stats.push(["MODELS CREATED", String(cr.models)]);
-    if (cr.datasets > 0) v.stats.push(["DATASETS CREATED", String(cr.datasets)]);
-    if (h.liked.models > 0) v.stats.push(["MODELS LIKED", String(h.liked.models)]);
+    if (cr.spaces > 0 && v.heroKind !== "created:spaces") v.stats.push(["SPACES CREATED", String(cr.spaces)]);
+    if (cr.models > 0 && v.heroKind !== "created:models") v.stats.push(["MODELS CREATED", String(cr.models)]);
+    if (cr.datasets > 0 && v.heroKind !== "created:datasets") v.stats.push(["DATASETS CREATED", String(cr.datasets)]);
+    if (h.liked.total > 0 && v.heroKind !== "likes") v.stats.push(["LIKES IN " + Y, String(h.liked.total)]);
     if (h.joinedYear) v.stats.push(["ON THE HUB SINCE", String(h.joinedYear)]);
     if (h.followers > 0) v.stats.push(["FOLLOWERS", String(h.followers)]);
     if (c.path !== "nomac" && c.fit) {
@@ -413,9 +440,8 @@
       v.pills.push(c.fit.est.verdict === "nofit" ? "DOESN'T FIT" : "FITS");
     }
     v.stats = v.stats.slice(0, 8);
-    const fl = hubFitLine(c); if (fl) v.lines.push(fl);
-    if (c.community) v.lines.push("Community-measured: " + c.community.tok_s + " tok/s on this setup (" + plural(c.community.n, "run") + ")");
-    else if (c.tps > 0) v.lines.push("Measured " + c.tps + " tok/s on my Mac");
+    const fl = hubFitLine(c); if (fl && v.heroKind !== "fit") v.lines.push(fl);
+    if (v.heroKind === "community") v.lines.push("Speed: " + plural(c.community.n, "real run") + " on the community leaderboard");
     v.cta = "What did your " + Y + " on the Hub look like?";
     return v;
   }
@@ -433,8 +459,9 @@
     if (c.path === "local") {
       const m = c.model, fits = m.verdict !== "nofit";
       v.title = ["MY " + YEAR + " IN AI,", "WRAPPED."];
-      v.hero = c.tps > 0 ? c.tps + " tok/s" : fits ? (m.verdict === "tight" ? "FITS (TIGHT)" : "IT FITS") : "DOESN'T FIT";
-      v.heroSub = c.tps > 0 ? "measured locally on " + shortModel(m.name) : shortModel(m.name) + " on " + c.mac.ramGB + " GB";
+      const hs = heroStat(c); v.heroKind = hs ? hs.kind : null;
+      if (hs) { v.hero = hs.hero + (hs.kind === "fit" && m.verdict === "tight" ? " (tight)" : ""); v.heroSub = hs.heroSub; }
+      else { v.hero = fits ? "IT FITS" : "DOESN'T FIT"; v.heroSub = shortModel(m.name) + " on " + c.mac.ramGB + " GB"; }
       v.stats = [["MAC", c.mac.name.replace(/ \(.*\)$/, "") + " · " + c.mac.ramGB + " GB"], ["MODEL", shortModel(m.name)], ["QUANT", shortQuant(m.quant)],
         [fits ? "MEMORY LEFT" : "MEMORY SHORT", gb(Math.abs(m.headroomBytes)) + " GB"], ["BIGGEST YOU CAN RUN", fmtB(c.biggestDense) + " @4-bit"],
         ["CONTEXT", (m.ctx >= 1024 ? m.ctx / 1024 + "K" : m.ctx) + " tokens"], ["RUNTIME", RUNTIME_NAME[c.q.runtime] || "–"], ["MAIN USE", use]];
@@ -460,13 +487,13 @@
         ["MAIN USE", use], ["CURRENT SETUP", "No Mac"]];
       v.cta = "Which Mac should you get?";
     }
-    if (c.path === "local" && c.community && !(c.tps > 0)) v.lines.unshift("Community-measured: " + c.community.tok_s + " tok/s on this exact setup (" + plural(c.community.n, "run") + ")");
+    if (v.heroKind === "community") v.lines.unshift("Speed: " + plural(c.community.n, "real run") + " on the community leaderboard");
     v.stats = v.stats.filter((s) => s[1] !== "–" && s[1] !== "none");
     if (c.savings && c.savings.total > 0) v.lines.push((c.path === "nomac" ? "A Mac could save ~" : "Could save ~") + money(c.savings.total) + "/mo running " + (c.savings.names && c.savings.names.length ? c.savings.names.join(" + ") : "it") + " locally (estimate)");
     return v;
   }
 
-  const api = { hubView, xTextHub, hubFitLine, cardView, LOCAL_AIS, FAMILY_MODELS, isLocalAI, quickMacs, quickFit, communitySpeed, encodeWrapped, decodeWrapped, HASH_KEYS, QUICK_DEFAULTS, YEAR, YEAR_MODELS, MAX_YEAR_MODELS, YEAR_TASKS, YEAR_FREQ, YEAR_WORDS, yearSummary, xLength, X_LIMIT, SPACE_URL, SPACE_SHORT, READ, PRICES, priceFor, TASKS, taskCosts, electricity, savings, choosePath, LABELS, RULES, labelFor, ladder, biggestDense4bit, bestCurated, cheapestMac,
+  const api = { heroStat, HERO_MIN, sizeFromName, hubView, xTextHub, hubFitLine, cardView, LOCAL_AIS, FAMILY_MODELS, isLocalAI, quickMacs, quickFit, communitySpeed, encodeWrapped, decodeWrapped, HASH_KEYS, QUICK_DEFAULTS, YEAR, YEAR_MODELS, MAX_YEAR_MODELS, YEAR_TASKS, YEAR_FREQ, YEAR_WORDS, yearSummary, xLength, X_LIMIT, SPACE_URL, SPACE_SHORT, READ, PRICES, priceFor, TASKS, taskCosts, electricity, savings, choosePath, LABELS, RULES, labelFor, ladder, biggestDense4bit, bestCurated, cheapestMac,
     MIN_BUCKET, rankPill, xText, linkedinText, redditTitle, shareLinks, shortModel, shortQuant, gb, money, RUNTIME_NAME };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.MacFitWrapped = api;
 })(typeof window !== "undefined" ? window : globalThis);

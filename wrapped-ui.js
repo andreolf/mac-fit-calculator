@@ -159,9 +159,10 @@
         c.mac = { name: fit.chip.name, ramGB: state.mac.ram };
         c.model = { name: fit.model.name, id: fit.model.id, quant: fit.quant.name, verdict: fit.est.verdict, headroomBytes: fit.est.headroom, needBytes: fit.est.need, usableBytes: fit.est.usable, ctx: W.QUICK_DEFAULTS.ctx };
         c.biggestDense = W.biggestDense4bit(M, fit.est.usable);
-        c.tps = c.path === "local" && e.tps > 0 ? Math.round(e.tps * 10) / 10 : null;
+        const speedOk = c.path === "local" || !!h; // a cloud-only taps card keeps its "could run" hero
+        c.tps = speedOk && e.tps > 0 ? Math.round(e.tps * 10) / 10 : null;
         if (c.path === "cloud") c.best = fit.est.verdict === "nofit" ? null : fit;
-        if (c.path === "local") {
+        if (speedOk) {
           c.community = W.communitySpeed(UI.lbRows, fit.chip.name, W.shortModel(fit.model.name), fit.quant.name);
           c.rank = W.rankPill(UI.lbRows, fit.chip.name, fit.model.id, c.tps);
         }

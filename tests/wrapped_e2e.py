@@ -114,7 +114,10 @@ with sync_playwright() as p:
         print("hub", dev, hub, "| seconds:", round(time.monotonic() - t0, 2))
         assert in_view(pg, "#wCanvas") and in_view(pg, "#wDownload"), "hub card + download in view"
         pg.screenshot(path=OUT + f"flow-{dev}-hub.png")
+        hero0 = pg.evaluate("MacFitWrapped.cardView(MacFitWrappedUI.current).hero"); print("  hero (Hub only):", hero0); assert hero0 == "6 Spaces shipped in 2026", hero0
         pg.click('[data-mac="m5max32-36"]'); pg.wait_for_timeout(300)
+        v = pg.evaluate("(()=>{const v=MacFitWrapped.cardView(MacFitWrappedUI.current);return [v.hero,v.heroSub,v.stats.map(s=>s[0]+'='+s[1])]})()")
+        print("  hero (Hub + Mac):", v); assert v[0] == "42 tok/s" and "community-measured" in v[1], v
         xt = check_x(pg); print("--- X (hub + Mac) ---\n" + xt + "\n---")
         if dev == "desktop": save_both(pg, "hub-andreolf")
         ctx.close()

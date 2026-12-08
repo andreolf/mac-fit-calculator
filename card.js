@@ -111,10 +111,12 @@
     ctx.fillStyle = C.muted; ctx.font = font(30, 500, true); wrap(ctx, v.subtitle, iw).slice(0, 2).forEach((l) => { ctx.fillText(l, ix, y + 30); y += 40; });
     y += 22;
     y += yearBox(ctx, ix, y, iw, v.year || [], s, 92); if ((v.year || []).length) y += 30;
-    ctx.fillStyle = C.lime; ctx.font = font(60, 900, true);
-    if (wrap(ctx, v.hero, iw).length > 2) fit(ctx, v.hero, iw, 60, 900, true, 34);
-    wrap(ctx, v.hero, iw).slice(0, 2).forEach((l) => { ctx.fillText(l, ix, y + 58); y += 68; });
-    ctx.fillStyle = C.text; fit(ctx, v.heroSub, iw, 28, 600, false, 18); ctx.fillText(v.heroSub, ix, y + 30); y += 54;
+    if (v.hero) { // no hero stat (nothing ≥ 3 to brag about): the archetype above is the hero
+      ctx.fillStyle = C.lime; ctx.font = font(60, 900, true);
+      if (wrap(ctx, v.hero, iw).length > 2) fit(ctx, v.hero, iw, 60, 900, true, 34);
+      wrap(ctx, v.hero, iw).slice(0, 2).forEach((l) => { ctx.fillText(l, ix, y + 58); y += 68; });
+      if (v.heroSub) { ctx.fillStyle = C.text; fit(ctx, v.heroSub, iw, 28, 600, false, 18); ctx.fillText(v.heroSub, ix, y + 30); y += 54; }
+    }
     ctx.strokeStyle = C.border; ctx.beginPath(); ctx.moveTo(ix, y); ctx.lineTo(ix + iw, y); ctx.stroke(); y += 22;
     // measure the bottom lines first so the stats grid only uses the room that's left
     const fy = py + ph - 110;
@@ -166,8 +168,10 @@
     ctx.fillStyle = "rgba(198,255,61,0.9)"; rr(ctx, px + 8, py + 10, pw, ph, 28); ctx.fill();
     ctx.fillStyle = C.panel; rr(ctx, px, py, pw, ph, 28); ctx.fill(); ctx.strokeStyle = C.border; ctx.lineWidth = 2; ctx.stroke();
     const ix = px + 34, iw = pw - 68; let ry = py + 30;
-    ctx.fillStyle = C.lime; fit(ctx, v.hero, iw, 46, 900, true, 24); ctx.fillText(v.hero, ix, ry + 42); ry += 56;
-    ctx.fillStyle = C.text; fit(ctx, v.heroSub, iw, 20, 600, false, 13); ctx.fillText(v.heroSub, ix, ry + 20); ry += 38;
+    if (v.hero) {
+      ctx.fillStyle = C.lime; fit(ctx, v.hero, iw, 46, 900, true, 24); ctx.fillText(v.hero, ix, ry + 42); ry += 56;
+      if (v.heroSub) { ctx.fillStyle = C.text; fit(ctx, v.heroSub, iw, 20, 600, false, 13); ctx.fillText(v.heroSub, ix, ry + 20); ry += 38; }
+    } else { ctx.fillStyle = C.text; fit(ctx, v.label, iw, 46, 900, true, 24); ctx.fillText(v.label, ix, ry + 42); ry += 64; } // archetype as the hero
     ctx.strokeStyle = C.border; ctx.beginPath(); ctx.moveTo(ix, ry); ctx.lineTo(ix + iw, ry); ctx.stroke(); ry += 12;
     ry += grid(ctx, ix, ry, iw, v.stats.slice(0, 8), 0.62, 2, 66);
     let pxp = ix; v.pills.slice(0, 2).forEach((t) => { pxp += pill(ctx, pxp, ry + 4, t, 21, C.lime, C.ink) + 10; }); if (v.pills.length) ry += 46;

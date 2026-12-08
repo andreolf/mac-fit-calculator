@@ -113,6 +113,8 @@ The year comes from one constant, `YEAR` in `wrapped.js`. Change it to roll the 
 
   An explicit "how often do you run local AI" answer overrides the picks.
 
+**Big hero stat (lime headline), first that applies wins:** (1) tok/s, either your own measurement or a real community run for the exact Mac + model + quant; (2) Hugging Face mode: the biggest 2026 count of Spaces / models / datasets you created, with your archetype's own kind first (e.g. "6 Spaces shipped in 2026"); (3) with a Mac picked and a model that fits: "Runs a 35B model locally" (size taken from the model's name); (4) Hugging Face mode: likes in 2026. Counts under 3 never become the hero; if nothing qualifies, the big stat is dropped and the archetype is the hero. The stat used as the hero isn't repeated in the grid.
+
 **Hugging Face archetypes:** first match wins; the full list is in `hubwrapped.js` and on the page.
 
 1. SPACE BUILDER: ≥ 2 Spaces created this year, at least as many as models + datasets.
