@@ -11,6 +11,12 @@
 <body>
 <div class="wrap">
   <header>
+    <div class="authbar" id="authbar">
+      <button class="btn ghost sm" id="signinBtn" type="button">Sign in with Hugging Face</button>
+      <span id="userBox" class="user hidden"><img id="userPic" alt="" width="24" height="24" /><a id="userName" target="_blank" rel="noopener"></a>
+        <button class="btn ghost sm" id="signoutBtn" type="button">Sign out</button></span>
+    </div>
+    <div class="hint" id="authMsg" role="status"></div>
     <h1>Will this model fit on my Mac?</h1>
     <p class="sub">Pick an Apple Silicon Mac and a model. Get the weight footprint, KV cache, usable-memory headroom, a fit verdict, and a memory-bandwidth ceiling for decode speed.</p>
   </header>
@@ -32,6 +38,12 @@
     <h2>Model</h2>
     <div class="grid">
       <div><label for="model">Model</label><select id="model"></select><div class="hint" id="modelNote"></div></div>
+      <div id="hubBox" class="hidden" style="grid-column:1/-1">
+        <label for="hubId">Hugging Face model id</label>
+        <div class="row"><input id="hubId" type="text" placeholder="e.g. google/gemma-4-31B-it or mlx-community/Qwen4-35B-A3B-3bit" autocomplete="off" spellcheck="false" />
+          <button class="btn" id="hubLoad" type="button">Load from Hub</button></div>
+        <div class="hint" id="hubMsg" role="status"></div>
+      </div>
       <div><label for="quant">Quantization</label><select id="quant"></select>
         <input id="bpwCustom" class="hidden" type="number" min="1" max="32" step="0.1" placeholder="bits per weight" /></div>
       <div><label for="ctx">Context length (tokens)</label><select id="ctx"></select></div>
@@ -54,9 +66,26 @@
       <input id="setupName" type="text" maxlength="60" placeholder="Name this setup, e.g. My M5 Max + Qwen4 3-bit" aria-label="Setup name" />
       <button class="btn" id="saveBtn" type="button">Save setup</button>
       <button class="btn ghost" id="shareBtn" type="button">Copy share link</button>
-      <button class="btn ghost" id="submitBtn" type="button">Submit your real result</button>
+      <button class="btn ghost" id="submitBtn" type="button" aria-expanded="false" aria-controls="submitPanel">Submit your real result</button>
     </div>
     <div class="hint" id="actionMsg" role="status"></div>
+    <form id="submitPanel" class="submit hidden" novalidate>
+      <h2 style="margin-top:14px">Submit a real result for this setup</h2>
+      <p class="small">Signed in with Hugging Face, this opens a pull request on the <a href="https://huggingface.co/datasets/andreolf/mac-fit-results" target="_blank" rel="noopener">mac-fit-results</a> dataset with your username, the setup above and these fields. The maintainer reviews and merges it. Not signed in? Use the GitHub issue button instead.</p>
+      <div class="grid">
+        <div><label for="sRuntime">Runtime and version *</label><input id="sRuntime" type="text" maxlength="120" placeholder="e.g. mlx-lm 0.30, llama.cpp b6000, Ollama 0.12" /></div>
+        <div><label for="sTok">Measured decode speed (tok/s)</label><input id="sTok" type="number" min="0" step="0.1" placeholder="blank if not measured" /></div>
+        <div><label for="sPeak">Peak memory (GB)</label><input id="sPeak" type="number" min="0" step="0.1" placeholder="blank if not measured" /></div>
+        <div><span class="lbl">Did it run? *</span><div class="radios"><label><input type="radio" name="sRan" value="yes" /> Yes</label><label><input type="radio" name="sRan" value="no" /> No</label></div></div>
+      </div>
+      <div style="margin-top:12px"><label for="sNotes">Notes</label><textarea id="sNotes" rows="3" maxlength="2000" placeholder="Context used, prompt size, macOS version, sysctl changes…"></textarea></div>
+      <label class="check"><input type="checkbox" id="sMine" /> I measured this myself on the Mac described above. *</label>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="prBtn" type="button">Open pull request on Hugging Face</button>
+        <button class="btn ghost" id="ghBtn" type="button">Submit via GitHub issue instead</button>
+      </div>
+      <div class="hint" id="submitMsg" role="status"></div>
+    </form>
     <div id="savedWrap" class="hidden">
       <div class="lbl" style="margin-top:12px">Saved setups (stored only in this browser)</div>
       <ul id="savedList" class="saved"></ul>
@@ -72,6 +101,12 @@
     <div class="kpi"><div class="lbl">Headroom</div><div class="v" id="kH">–</div><div class="n" id="kHn"></div></div>
     <div class="kpi"><div class="lbl">Decode ceiling</div><div class="v" id="kT">–</div><div class="n" id="kTn"></div></div>
   </div>
+
+  <section class="card" id="bestFit">
+    <h2>Best fit on this Mac</h2>
+    <div id="bestBody" class="small">–</div>
+    <div id="cmdBody"></div>
+  </section>
 
   <section class="card">
     <h2>How it adds up</h2>
@@ -102,8 +137,12 @@
   </section>
 
   <section class="card" id="community">
-    <h2>Community results</h2>
-    <p class="small">Real measurements submitted by other people through GitHub issues and reviewed before they're added to <a href="community.json">community.json</a>. These haven't been checked on our own hardware.</p>
+    <h2>Speed leaderboard (community results)</h2>
+    <p class="small">Self-reported measurements, merged from pull requests on the <a href="https://huggingface.co/datasets/andreolf/mac-fit-results" target="_blank" rel="noopener">mac-fit-results</a> dataset and from GitHub issues (<a href="community.json">community.json</a>). The maintainer reviews them but doesn't re-run them.</p>
+    <div class="grid lbfilters">
+      <div><label for="lbFilter">Filter</label><input id="lbFilter" type="search" placeholder="model, Mac, runtime, user…" /></div>
+      <div><label for="lbChip">Mac / chip</label><select id="lbChip"><option value="">All</option></select></div>
+    </div>
     <div id="communityBody" class="small">Loading…</div>
   </section>
 
@@ -122,12 +161,15 @@
       <li>Models (parameters, layers, KV heads, attention types): Hugging Face model cards and config.json — <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a>, <a href="https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B">MiniCPM-V 4.7 35B-A3B</a>, <a href="https://huggingface.co/google/gemma-4-31B-it">Gemma 4 31B</a>, <a href="https://huggingface.co/google/gemma-4-26B-A4B-it">Gemma 4 26B A4B</a>.</li>
       <li>Bits per weight: MLX quantization adds an fp16 scale and bias per 64-weight group (+0.5 bpw), per <a href="https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html">mlx.core.quantize</a>; GGUF Q4_0 / Q8_0 store one fp16 scale per 32 weights, per the <a href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md">GGUF spec</a>.</li>
       <li>Units: memory sizes use 1 GB = 2<sup>30</sup> bytes, like Apple's RAM sizes. Finder shows disk sizes in 10<sup>9</sup> bytes, so they read about 7% higher. Bandwidth GB/s = 10<sup>9</sup> bytes/s.</li>
+      <li>Hub data: model autofill reads the public Hugging Face API (<code>/api/models/{id}</code> and <code>config.json</code>). Sign-in uses Hugging Face OAuth with the <code>write-discussions</code> scope, which is only used to open your result pull request when you click it.</li>
       <li>Source code, issues and result submissions: <a href="https://github.com/andreolf/mac-fit-calculator">github.com/andreolf/mac-fit-calculator</a>.</li>
       <li>Everything here is an estimate. Not affiliated with Apple or any model publisher.</li>
     </ul>
   </footer>
 </div>
 <script src="app.js"></script>
+<script src="hub.js"></script>
+<script src="auth.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
