@@ -445,6 +445,7 @@
     v.cta = "What did your " + Y + " on the Hub look like?";
     return v;
   }
+  const PLACEHOLDER = /^(–|-|none|not shared|n\/a|unknown|undefined|null|nan)$/i;
   function cardView(c) {
     if (c.hub) return hubView(c);
     const v = { label: c.label.label, subtitle: c.label.subtitle, stats: [], pills: [], lines: [], badge: String(YEAR), year: [] };
@@ -475,7 +476,7 @@
       v.heroSub = c.best ? "free and offline, at " + shortQuant(c.best.quant.name) : "nothing from the list fits at this context yet";
       v.stats = [["MAC", c.mac.name.replace(/ \(.*\)$/, "") + " · " + c.mac.ramGB + " GB"], ["COULD RUN", c.best ? shortModel(c.best.model.name) : "–"], ["QUANT", c.best ? shortQuant(c.best.quant.name) : "–"],
         ["MEMORY LEFT", c.best ? gb(c.best.est.headroom) + " GB" : "–"], ["BIGGEST YOU CAN RUN", fmtB(c.biggestDense) + " @4-bit"], ["MAIN USE", use],
-        ["LOCAL AI", "never (yet)"], ["CLOUD SPEND", c.q.spend > 0 ? money(+c.q.spend) + "/mo" : "not shared"]];
+        ["LOCAL AI", c.q.freq === "never" ? "never (yet)" : "–"], ["CLOUD SPEND", c.q.spend > 0 ? money(+c.q.spend) + "/mo" : "–"]];
       if (c.q.spend > 0) v.lines.push("You pay " + money(+c.q.spend) + "/mo for what your Mac could do.");
       v.cta = "Should you switch to local?";
     } else {
@@ -488,7 +489,7 @@
       v.cta = "Which Mac should you get?";
     }
     if (v.heroKind === "community") v.lines.unshift("Speed: " + plural(c.community.n, "real run") + " on the community leaderboard");
-    v.stats = v.stats.filter((s) => s[1] !== "–" && s[1] !== "none");
+    v.stats = v.stats.filter((s) => s[1] != null && s[1] !== "" && !PLACEHOLDER.test(String(s[1]))); // unanswered stats are hidden, never "not shared"
     if (c.savings && c.savings.total > 0) v.lines.push((c.path === "nomac" ? "A Mac could save ~" : "Could save ~") + money(c.savings.total) + "/mo running " + (c.savings.names && c.savings.names.length ? c.savings.names.join(" + ") : "it") + " locally (estimate)");
     return v;
   }

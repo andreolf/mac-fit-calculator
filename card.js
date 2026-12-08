@@ -95,14 +95,25 @@
     grid(ctx, x + pad, yy, w - 2 * pad, rest, s, 2, rowH);
     return h;
   }
+  /* Story: the panel is sized to its content (no big empty gap before the footer when a card has few stats),
+   * then the title + panel block is centred vertically. Pass 1 lays out at full height to measure; pass 2 draws. */
+  const STORY_MAX_PH = 1420;
   function drawStory(ctx, v, user) {
-    const W = 1080, H = 1920, s = 1, M = 70;
+    const W = 1080, H = 1920, py = 436;
+    const end = storyBody(ctx, v, user, STORY_MAX_PH, 0); // measure (painted over below)
+    const ph = Math.min(STORY_MAX_PH, Math.max(900, end - py + 200));
+    const dy = Math.round(Math.max(0, H - 70 - (py + ph + 16)) / 2);
     background(ctx, W, H);
-    watermark(ctx, v.badge || "", W - 30, 400, 330);
+    watermark(ctx, v.badge || "", W - 30, 400 + dy, 330);
+    storyBody(ctx, v, user, ph, dy);
+  }
+  function storyBody(ctx, v, user, ph, dy) {
+    const W = 1080, s = 1, M = 70;
+    ctx.save(); ctx.translate(0, dy);
     badgeRow(ctx, M, 70, v, 30);
     ctx.fillStyle = C.text; fit(ctx, v.title[0], W - 2 * M, 108, 900, true); ctx.fillText(v.title[0], M, 262);
     ctx.fillStyle = C.lime; fit(ctx, v.title[1], W - 2 * M, 108, 900, true); ctx.fillText(v.title[1], M, 376);
-    const px = 60, py = 436, pw = W - 2 * px, ph = 1420;
+    const px = 60, py = 436, pw = W - 2 * px;
     ctx.fillStyle = "rgba(198,255,61,0.9)"; rr(ctx, px + 14, py + 16, pw, ph, 44); ctx.fill();
     ctx.fillStyle = C.panel; rr(ctx, px, py, pw, ph, 44); ctx.fill(); ctx.strokeStyle = C.border; ctx.lineWidth = 2; ctx.stroke();
     const ix = px + 56, iw = pw - 112; let y = py + 52;
@@ -128,9 +139,12 @@
     let pxp = ix; v.pills.slice(0, 2).forEach((t) => { pxp += pill(ctx, pxp, y + 4, t, 34, C.lime, C.ink) + 16; }); if (v.pills.length) y += 76;
     ctx.fillStyle = C.text; ctx.font = font(28, 700, true);
     lines.forEach(([l, last]) => { ctx.fillText(l, ix, y + 30); y += 38 + (last ? 6 : 0); });
+    const end = y;
     ctx.fillStyle = C.lime; ctx.font = font(30, 800, true); ctx.fillText(v.cta, ix, fy - 40);
     ctx.strokeStyle = C.border; ctx.beginPath(); ctx.moveTo(ix, fy - 16); ctx.lineTo(ix + iw, fy - 16); ctx.stroke();
     footer(ctx, ix, fy + 34, iw, 1);
+    ctx.restore();
+    return end;
   }
   function drawWide(ctx, v, user) {
     const W = 1200, H = 675, M = 44;

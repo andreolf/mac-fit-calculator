@@ -1,5 +1,5 @@
 # Run: python3 -m http.server 8765 (repo root), then python3 tests/wrapped_e2e.py
-# Checks the Wrapped-first hero: 3 taps to a downloadable card on mobile (390x844) and desktop (1280x800), card + share buttons
+# Checks the Wrapped-first hero: 3 taps to a downloadable card at 390x844, 1280x800 and 1440x900; the share bar (Download, Share on X…) in the viewport with the card, locked before step 3; no placeholder stats like "not shared";
 # in the viewport without scrolling, all card paths in both formats, Hugging Face mode with a real public account, shared links.
 import sys, time, urllib.parse, os
 from playwright.sync_api import sync_playwright
@@ -35,7 +35,8 @@ def check_x(pg):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     # ---- 1. first visit: 3 taps to a downloadable card, mobile + desktop ----
-    for dev, vp in [("mobile", {"width": 390, "height": 844}), ("desktop", {"width": 1280, "height": 800})]:
+    NO_PLACEHOLDER = "(()=>{const v=MacFitWrapped.cardView(MacFitWrappedUI.current);return JSON.stringify(v)})()"
+    for dev, vp in [("mobile", {"width": 390, "height": 844}), ("desktop", {"width": 1280, "height": 800}), ("desktop1440", {"width": 1440, "height": 900})]:
         ctx = b.new_context(viewport=vp, accept_downloads=True, has_touch=dev == "mobile", is_mobile=dev == "mobile")
         pg = ctx.new_page(); watch(pg, dev)
         t0 = time.monotonic()
@@ -48,12 +49,18 @@ with sync_playwright() as p:
         tap('[data-mac="m5max32-36"]'); taps += 1; pg.wait_for_timeout(120)
         assert pg.evaluate("MacFitWrappedUI.stage") == "step2"
         assert in_view(pg, '[data-ai="Qwen"]') and in_view(pg, '[data-word="shipped"]'), "step 2 fits the viewport"
+        lock = pg.evaluate("[shareBar.dataset.locked, wDownload.disabled, readyLine.textContent]"); print("  before step 3:", lock)
+        assert lock[0] == "1" and lock[1] and "Finish the 3 taps to unlock your card" in lock[2], lock
+        assert pg.is_visible("#shareBar") and pg.is_visible("#wDownload"), "locked bar is shown, not hidden"
         tap('[data-ai="Qwen"]'); taps += 1; pg.wait_for_timeout(120)
         pg.screenshot(path=OUT + f"flow-{dev}-1-step2.png")
         tap('[data-word="shipped"]'); taps += 1; pg.wait_for_timeout(250)
         assert pg.evaluate("MacFitWrappedUI.stage") == "done"
         scroll_y = pg.evaluate("scrollY")
-        visible = {s: in_view(pg, s) for s in ["#wCanvas", "#wDownload", "#wCopyImg", "#wX", "#wLinkedIn"]}
+        visible = {s: in_view(pg, s) for s in ["#wCanvas", "#wDownload", "#wCopyImg", "#wX", "#wLinkedIn", "#wMsg", 'input[name="wFmt"][value="wide"] + span']}
+        assert pg.evaluate("shareBar.dataset.locked") == "0" and not pg.is_disabled("#wDownload")
+        assert pg.inner_text("#wX") == "Share on X" and "attach it to your post" in pg.inner_text("#wMsg"), pg.inner_text("#wMsg")
+        assert "not shared" not in pg.evaluate(NO_PLACEHOLDER).lower()
         pg.evaluate("new Promise(r => wCanvas.toBlob(r, 'image/png'))"); t_ready = time.monotonic()  # PNG ready to download in the page
         fn = download(pg, OUT + f"flow-{dev}-card.png")
         t1 = time.monotonic()
@@ -93,6 +100,8 @@ with sync_playwright() as p:
     # cloud: only cloud AIs + typed spend
     pg.click("#wEdit"); pg.click('[data-ai="Qwen"]'); pg.click('[data-word="skeptical"]'); pg.fill("#wSpend", "40"); pg.check("#sSub"); pg.wait_for_timeout(250)
     c = pg.evaluate("(()=>{const c=MacFitWrappedUI.current;return {path:c.path,label:c.label.label}})()"); print("cloud:", c); assert c == {"path": "cloud", "label": "CLOUD MAXI"}
+    pg.fill("#wSpend", ""); pg.wait_for_timeout(150); cv = pg.evaluate(NO_PLACEHOLDER); print("  cloud, no spend:", cv[:200]); assert "not shared" not in cv.lower() and "CLOUD SPEND" not in cv and "LOCAL AI" not in cv
+    pg.fill("#wSpend", "40"); pg.wait_for_timeout(150)
     print("--- X (cloud) ---\n" + check_x(pg) + "\n---")
     save_both(pg, "cloud-maxi")
     pg.fill("#wSpend", ""); pg.uncheck("#sSub")

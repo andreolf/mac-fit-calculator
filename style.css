@@ -93,10 +93,9 @@ a.btn{text-decoration:none;display:inline-block}
 /* ---------- Wrapped-first hero ---------- */
 .wrap>header{margin-bottom:8px}
 .wrap>header #authMsg:empty{display:none}
-.hero{display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"copy card" "flow card" "share card" "more card";grid-template-rows:auto auto auto 1fr;align-items:start;align-content:start;
+.hero{display:grid;gap:14px 28px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"copy card" "flow card" "more card";grid-template-rows:auto auto 1fr;align-items:start;align-content:start;
   margin-bottom:28px;border:1px solid #3f6212;border-radius:18px;padding:22px;background:radial-gradient(circle at 85% 0%,#c6ff3d22,transparent 55%),linear-gradient(180deg,#141a10,#10141b 60%)}
-.hero[data-stage=hub]{grid-template-areas:"copy card" "share card" "flow card" "more card"}
-.h-copy{grid-area:copy}.h-card{grid-area:card;position:sticky;top:12px;justify-self:center}.h-flow{grid-area:flow}.h-share{grid-area:share}.h-more{grid-area:more}
+.h-copy{grid-area:copy}.h-card{grid-area:card;position:sticky;top:12px;justify-self:center;display:flex;flex-direction:column;align-items:center;min-width:340px;max-width:440px}.h-flow{grid-area:flow}.h-share{grid-area:share}.h-more{grid-area:more}
 .hero:not([data-stage=landing]) .h-copy{display:none}
 .hero[data-stage=done] .h-flow,.hero[data-stage=shared] .h-flow{display:none}
 .eyebrow{font-size:13px;font-weight:800;letter-spacing:.08em;color:var(--text)}
@@ -107,8 +106,8 @@ a.btn{text-decoration:none;display:inline-block}
 .btn.primary:hover{background:#d8ff70}
 .btn.big{font-size:17px;padding:14px 18px;border-radius:14px;white-space:normal;text-align:left;width:100%;max-width:440px;display:block}
 .h-alt{display:inline-block;margin-top:10px;font-weight:700;color:#c6ff3d;font-size:15px}
-#wCanvas{display:block;width:auto;height:min(calc(100vh - 110px),720px);max-width:100%;border-radius:14px;box-shadow:0 10px 40px #0008}
-.hero[data-fmt=wide] #wCanvas{height:auto;width:min(46vw,560px)}
+#wCanvas{display:block;max-height:none;width:auto;height:var(--cvh,min(calc(100vh - 340px),720px));max-width:100%;border-radius:14px;box-shadow:0 10px 40px #0008}
+.hero[data-fmt=wide] #wCanvas{height:auto;width:min(46vw,440px)}
 .stepbar{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#c6ff3d;margin-bottom:8px;min-height:20px}
 .linkbtn{background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer;font-size:14px;padding:4px 0}
 .macrow{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -123,18 +122,31 @@ a.btn{text-decoration:none;display:inline-block}
 .tap.on .loc{color:#0a0d10}
 .muted{color:var(--muted);font-weight:500}
 .older{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.older select,.older input{flex:1 1 150px;width:auto}
-.sharerow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-.sharerow .btn{font-size:15px;padding:10px 14px}
-.sharerow.small2{gap:14px}
-.seg.sm span{padding:5px 10px;font-size:13px}
+/* Share bar: attached under the card preview, always visible; disabled until the card is complete */
+.sharebar{width:100%;margin-top:10px;border:1px solid #3f6212;border-radius:14px;padding:10px 12px;background:#0e1309e6;box-sizing:border-box}
+.sb-status{font-weight:900;font-style:italic;font-size:16px;letter-spacing:-.01em;margin-bottom:8px}
+.sb-main{display:flex;flex-direction:column;gap:6px}
+.sb-main .sb-dl{width:100%;font-size:17px;padding:12px 14px;border-radius:12px;text-align:center}
+.sb-row2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sb-row2 .btn,.sb-more>summary{font-size:13.5px;padding:8px 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.sb-more{position:relative}
+.sb-more>summary{list-style:none;display:block}.sb-more>summary::-webkit-details-marker{display:none}
+.sb-menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;min-width:160px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:6px}
+.sb-menu a,.sb-menu button{display:block;text-align:left;padding:8px 10px;color:var(--accent);background:none;border:0;font:inherit;font-weight:700;cursor:pointer;border-radius:6px}
+.sb-menu a:hover,.sb-menu button:hover{background:#ffffff10}
+.sb-hint{font-size:13px;color:var(--muted);margin:7px 0 6px}
+.sb-sub{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.sharebar[data-locked="1"] .btn{opacity:.45;cursor:not-allowed;pointer-events:none;filter:grayscale(.6)}
+.sharebar[data-locked="1"] .sb-hint,.sharebar[data-locked="1"] .sb-sub{display:none}
+.sharebar[data-locked="1"] .sb-status{color:var(--muted);font-style:normal;font-weight:700;font-size:14px}
 .h-more details>summary{cursor:pointer;font-weight:700;font-size:15px}
 .calc-head{margin:6px 0 16px}
 .h1like{font-size:24px;margin:0}
 @media (max-width:760px){
-  .hero{padding:14px;gap:10px 12px;grid-template-columns:1fr;grid-template-areas:"card" "flow" "share" "more"}
-  .hero[data-stage=hub]{grid-template-areas:"card" "share" "flow" "more"}
+  .hero{padding:14px;gap:10px 12px;grid-template-columns:1fr;grid-template-areas:"card" "flow" "more"}
   .hero[data-stage=landing]{grid-template-columns:minmax(0,1fr) 124px;grid-template-areas:"copy card" "flow flow" "more more"}
-  .h-card{position:static}
+  .h-card{position:static;min-width:0;max-width:none;width:100%}
+  .hero[data-stage=landing] .sharebar{display:none}
   #wCanvas{height:40vh}
   .hero[data-stage=landing] #wCanvas{height:auto;width:124px}
   .hero[data-stage=step2] #wCanvas{height:28vh}
@@ -146,9 +158,26 @@ a.btn{text-decoration:none;display:inline-block}
   .tap{min-height:36px;padding:6px 11px;font-size:14px}
   .mname{flex-basis:84px;font-size:13px}
   .macrow{margin-bottom:4px}
-  .sharerow .btn{font-size:14px;padding:9px 12px}
+  .sb-row2{grid-template-columns:1fr 1fr}
+  /* locked on mobile: one compact row so step 2's chips stay in view */
+  .sharebar[data-locked="1"]{padding:8px 10px}
+  .sharebar[data-locked="1"] .sb-main{flex-direction:row}
+  .sharebar[data-locked="1"] .sb-dl{width:auto;flex:1 1 0;font-size:14px;padding:8px 6px}
+  .sharebar[data-locked="1"] .sb-row2{display:flex;flex:1 1 0}.sharebar[data-locked="1"] .sb-row2>:not(#wX){display:none}
+  .sharebar[data-locked="1"] #wX{flex:1;padding:8px 6px}
+  .sharebar[data-locked="1"] .sb-status{font-size:13px;margin-bottom:6px}
+  .sb-row2 .btn,.sb-more>summary{font-size:14px;padding:8px 6px}
+  .hero[data-stage=done] #wCanvas,.hero[data-stage=hub] #wCanvas,.hero[data-stage=shared] #wCanvas{height:46vh}
 }
-.ready{font-size:22px;font-weight:900;font-style:italic;margin:0 0 10px;letter-spacing:-.02em}
-@media (max-width:760px){.hero{grid-template-rows:none}.ready{font-size:17px;margin-bottom:8px}}
-.hero[data-stage=shared] .sharerow:not(.small2),.hero[data-stage=shared] .seg.sm,.hero[data-stage=shared] #wMsg,.hero[data-stage=shared] .h-more{display:none}
+@media (max-width:760px){.hero{grid-template-rows:none}.sb-status{font-size:15px;margin-bottom:6px}.sb-main .sb-dl{font-size:16px;padding:10px 12px}.sb-hint{margin:5px 0 4px}}
+.hero[data-stage=shared] .sb-main,.hero[data-stage=shared] .seg.sm,.hero[data-stage=shared] #wMsg,.hero[data-stage=shared] .h-more{display:none}
 #makeYours{font-size:17px;padding:12px 20px}
+
+/* Wide screens: the hero breaks out of the 960px column and the share bar sits beside the card, so the preview stays big */
+@media (min-width:1100px){
+  .hero{width:min(1200px,calc(100vw - 48px));margin-left:calc(50% - min(600px,50vw - 24px));box-sizing:border-box}
+  .h-card{flex-direction:row;align-items:flex-end;gap:14px;max-width:none;min-width:0}
+  .h-card .sharebar{width:250px;flex:0 0 250px;margin:0 0 6px}
+  .h-card .sb-row2{grid-template-columns:1fr 1fr}
+  .h-card .sb-row2 .btn,.h-card .sb-more>summary{font-size:14px;padding:9px 6px}
+}

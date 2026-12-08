@@ -48,12 +48,10 @@
     stage = s; hero.dataset.stage = s;
     $("step1").classList.toggle("hidden", !(s === "landing" || s === "hub"));
     $("step2").classList.toggle("hidden", s !== "step2");
-    $("shareBar").classList.toggle("hidden", !(s === "done" || s === "hub" || s === "shared"));
     $("stepBack").classList.toggle("hidden", s !== "step2");
     $("stepLbl").textContent = s === "landing" ? "1 / 2 · Your Mac (one tap)" : s === "step2" ? "2 / 2 · Your " + W.YEAR : s === "hub" ? "Optional · add your Mac for a fit line" : "";
     $("makeYours").classList.toggle("hidden", s !== "shared");
     $("wEdit").classList.toggle("hidden", s === "shared" || s === "hub");
-    $("readyLine").textContent = s === "shared" ? "Someone shared their " + W.YEAR + " AI Wrapped. Make yours in 3 taps." : s === "hub" ? "Built from your public Hugging Face activity." : "Your card is ready. Share it 👇";
     if (s !== "landing") { const top = hero.getBoundingClientRect().top + window.scrollY - 8; if (window.scrollY > top) window.scrollTo(0, top); }
     render();
   }
@@ -197,13 +195,56 @@
     raf = 0; syncChips();
     const c = compose(); current = c;
     const fmt = radio("wFmt") || "story"; hero.dataset.fmt = fmt;
-    if (!c) { CARD.draw($("wCanvas"), blankView(), null, fmt); return; }
+    if (!c) { CARD.draw($("wCanvas"), blankView(), null, fmt); syncShareBar(); return; }
     if (c.user && c.user.picture) loadAvatar(c.user.picture);
     const u = c.user ? Object.assign({}, c.user, { img: c.user.picture && avatarImg ? avatarImg : null }) : null;
     CARD.draw($("wCanvas"), W.cardView(c), u, fmt);
     const links = W.shareLinks(c);
     $("wX").href = links.x; $("wLinkedIn").href = links.linkedin; $("wReddit").href = links.reddit;
     $("wXText").textContent = W.xText(c);
+    syncShareBar();
+  }
+  /* ---------- share bar: always under the card; locked until the card is complete ---------- */
+  function tapsLeft() { return (state.mac ? 0 : 1) + (state.ais.length ? 0 : 1) + (state.word ? 0 : 1); }
+  function complete() { return shared || !!state.hubData || tapsLeft() === 0; }
+  function syncShareBar() {
+    const ok = complete(), bar = $("shareBar"), was = bar.dataset.locked === "0";
+    bar.dataset.locked = ok ? "0" : "1";
+    ["wDownload", "wCopyImg", "wCopyText"].forEach((id) => ($(id).disabled = !ok));
+    ["wX", "wLinkedIn", "wReddit"].forEach((id) => { $(id).setAttribute("aria-disabled", String(!ok)); $(id).tabIndex = ok ? 0 : -1; });
+    const left = tapsLeft();
+    $("readyLine").textContent = !ok ? "🔒 Finish the 3 taps to unlock your card" + (state.mac || state.ais.length ? " (" + left + " to go)" : "")
+      : stage === "shared" ? "Someone shared their " + W.YEAR + " AI Wrapped. Make yours in 3 taps."
+      : state.hubData ? "Your card is ready, built from your public Hugging Face activity." : "Your card is ready 🎉";
+    if (ok && !was) $("wMsg").textContent = canShareFiles() ? "Share your card straight to an app, or download it and attach it to your post." : "Download your card, then attach it to your post.";
+    fitPreview();
+  }
+  /* Desktop: size the preview so the card AND the share bar fit in one screen. */
+  function fitPreview() {
+    if (window.innerWidth <= 760) { hero.style.removeProperty("--cvh"); return; }
+    const beside = window.innerWidth >= 1100; // share bar beside the card (CSS), so it doesn't take vertical room
+    const top = hero.getBoundingClientRect().top + window.scrollY + 22, sb = beside ? 0 : $("shareBar").offsetHeight + 10;
+    hero.style.setProperty("--cvh", Math.round(Math.max(360, Math.min(720, window.innerHeight - top - sb - 30))) + "px");
+  }
+  window.addEventListener("resize", fitPreview);
+  let shareFileOk = null;
+  function canShareFiles() {
+    if (shareFileOk === null) {
+      try { shareFileOk = !!(navigator.canShare && navigator.share && window.matchMedia("(pointer:coarse)").matches && navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/png" })], "c.png", { type: "image/png" })] })); }
+      catch (e) { shareFileOk = false; }
+    }
+    return shareFileOk;
+  }
+  const fileName = () => "ai-wrapped-" + W.YEAR + "-" + (current ? (current.hub ? "hub" : current.path) : "card") + "-" + (radio("wFmt") || "story") + ".png";
+  /* Mobile: hand the PNG itself to the share sheet (X, Instagram, Messages, Save image…). Returns false to fall back. */
+  async function shareFile(text) {
+    if (!canShareFiles()) return false;
+    try {
+      const f = new File([await blob()], fileName(), { type: "image/png" });
+      if (!navigator.canShare({ files: [f] })) return false;
+      await navigator.share(Object.assign({ files: [f] }, text ? { text } : {}));
+      $("wMsg").textContent = "Shared. 🎉"; return true;
+    } catch (e) { if (e && e.name === "AbortError") return true; return false; }
   }
   function schedule() { if (!raf) raf = requestAnimationFrame(render); }
   function blob() {
@@ -213,11 +254,13 @@
     });
   }
   $("wDownload").addEventListener("click", async () => {
+    if (!complete()) return;
+    if (await shareFile()) return; // mobile: share sheet with the PNG (includes "Save image"); else download
     try {
       const b = await blob(), a = document.createElement("a");
-      a.href = URL.createObjectURL(b); a.download = "ai-wrapped-" + W.YEAR + "-" + (current ? (current.hub ? "hub" : current.path) : "card") + "-" + (radio("wFmt") || "story") + ".png";
+      a.href = URL.createObjectURL(b); a.download = fileName();
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      $("wMsg").textContent = "PNG downloaded. Attach it to your post: X and LinkedIn can't pull the image from a link.";
+      $("wMsg").textContent = "PNG downloaded. Now attach it to your post.";
     } catch (e) { $("wMsg").textContent = "Couldn't export the image: " + e.message; }
   });
   $("wCopyImg").addEventListener("click", async () => {
@@ -229,7 +272,16 @@
     if (!current) return; const t = W.linkedinText(current);
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => ($("wMsg").textContent = "LinkedIn post text copied: paste it, then attach the PNG."), () => {});
   });
-  $("wX").addEventListener("click", () => { $("wMsg").textContent = "Opening X. Attach the downloaded PNG to the post: X can't add the image from a link."; });
+  $("wX").addEventListener("click", async (e) => {
+    if (!complete() || !current) { e.preventDefault(); return; }
+    if (canShareFiles()) { e.preventDefault(); const href = $("wX").href; if (!(await shareFile(W.xText(current)))) window.open(href, "_blank", "noopener"); return; }
+    $("wMsg").textContent = "Opening X: attach the downloaded PNG to your post.";
+  });
+  ["wLinkedIn", "wReddit"].forEach((id) => $(id).addEventListener("click", (e) => { if (!complete()) e.preventDefault(); }, true));
+  $("wCopyText").addEventListener("click", () => {
+    if (!current || !(navigator.clipboard && window.isSecureContext)) return;
+    navigator.clipboard.writeText(W.xText(current)).then(() => ($("wMsg").textContent = "Post text copied. Paste it, then attach the PNG."), () => {});
+  });
   document.querySelectorAll('input[name="wFmt"]').forEach((el) => el.addEventListener("change", schedule));
   $("wRules").innerHTML = W.RULES.map((r) => "<li><b>" + esc(r[0]) + "</b>: " + esc(r[1]) + " · <i>" + esc(W.LABELS[r[0]]) + "</i></li>").join("");
   $("wHubRules").innerHTML = HW.RULES.map((r) => "<li><b>" + esc(r[0]) + "</b>: " + esc(r[1]) + " · <i>" + esc(HW.LABELS[r[0]]) + "</i></li>").join("");

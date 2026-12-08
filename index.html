@@ -31,6 +31,25 @@
     </div>
     <div class="h-card">
       <canvas id="wCanvas" width="1080" height="1920" aria-label="Your AI Wrapped card"></canvas>
+      <div class="sharebar" id="shareBar" data-locked="1" aria-label="Download and share your card">
+        <div class="sb-status" id="readyLine" role="status">🔒 Finish the 3 taps to unlock your card</div>
+        <div class="sb-main">
+          <button class="btn primary sb-dl" id="wDownload" type="button">⬇ Download PNG</button>
+          <div class="sb-row2">
+          <button class="btn ghost" id="wCopyImg" type="button">Copy image</button>
+          <a class="btn ghost" id="wX" target="_blank" rel="noopener" href="#">Share on X</a>
+          <a class="btn ghost" id="wLinkedIn" target="_blank" rel="noopener" href="#">LinkedIn</a>
+          <details class="sb-more" id="wMore"><summary class="btn ghost">More ▾</summary>
+            <div class="sb-menu"><a id="wReddit" target="_blank" rel="noopener" href="#">Reddit</a><button type="button" id="wCopyText">Copy post text</button></div></details>
+          </div>
+        </div>
+        <div class="sb-hint" id="wMsg">Download your card, then attach it to your post.</div>
+        <div class="sb-sub">
+          <div class="seg sm" role="radiogroup" aria-label="Card format"><label><input type="radio" name="wFmt" value="story" checked /><span>Story</span></label><label><input type="radio" name="wFmt" value="wide" /><span>Wide (X / LinkedIn)</span></label></div>
+          <button class="linkbtn" id="wEdit" type="button">✎ Edit answers</button>
+          <button class="btn primary hidden" id="makeYours" type="button">Make yours →</button>
+        </div>
+      </div>
     </div>
     <div class="h-flow" id="flow">
       <div class="stepbar"><span id="stepLbl">1 / 2 · Your Mac</span><button class="linkbtn hidden" id="stepBack" type="button">← Back</button></div>
@@ -46,22 +65,6 @@
         <div class="taps" id="wordChips" role="group" aria-label="Your year in one word"></div>
         <div class="older hidden" id="wordBox"><input id="wordCustom" type="text" maxlength="20" placeholder="your word" /><button class="btn" id="wordUse" type="button">Use</button></div>
       </div>
-    </div>
-    <div class="h-share hidden" id="shareBar">
-      <div class="ready" id="readyLine">Your card is ready. Share it 👇</div>
-      <div class="sharerow">
-        <button class="btn primary" id="wDownload" type="button">⬇ Download PNG</button>
-        <button class="btn ghost" id="wCopyImg" type="button">Copy image</button>
-        <a class="btn ghost" id="wX" target="_blank" rel="noopener" href="#">Post on X</a>
-        <a class="btn ghost" id="wLinkedIn" target="_blank" rel="noopener" href="#">LinkedIn</a>
-        <a class="btn ghost" id="wReddit" target="_blank" rel="noopener" href="#">Reddit</a>
-      </div>
-      <div class="sharerow small2">
-        <div class="seg sm" role="radiogroup" aria-label="Card format"><label><input type="radio" name="wFmt" value="story" checked /><span>Story</span></label><label><input type="radio" name="wFmt" value="wide" /><span>Wide (X / LinkedIn)</span></label></div>
-        <button class="linkbtn" id="wEdit" type="button">✎ Edit answers</button>
-        <button class="btn primary hidden" id="makeYours" type="button">Make yours →</button>
-      </div>
-      <div class="hint" id="wMsg" role="status">X and LinkedIn can't attach an image from a link: download (or copy) the PNG and attach it to your post.</div>
     </div>
     <div class="h-more" id="moreBox">
       <details id="more"><summary>➕ Add more stats (optional)</summary>
