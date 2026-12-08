@@ -1,0 +1,66 @@
+name: Submit a real result
+description: Share a measured result from your own Apple Silicon Mac for the Community results table.
+title: "[result] "
+labels: ["result"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing. Please only report numbers you actually measured on your own Mac.
+        The "Submit your real result" button on the calculator prefills the setup below.
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup (from the calculator)
+      description: The JSON the calculator generated. Edit it if your setup differed.
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac model, chip and memory
+      placeholder: "e.g. MacBook Pro 14, M5 Max 32-core GPU, 36 GB"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime and version
+      placeholder: "e.g. mlx-lm 0.30, llama.cpp b6000, Ollama 0.12, LM Studio 0.4"
+    validations:
+      required: true
+  - type: input
+    id: tok_s
+    attributes:
+      label: Measured decode speed (tok/s)
+      description: Leave blank if you didn't measure it.
+      placeholder: "e.g. 42.1"
+  - type: input
+    id: peak_memory
+    attributes:
+      label: Peak memory (GB)
+      description: Where you read it, e.g. mlx-lm's peak memory line or Activity Monitor.
+      placeholder: "e.g. 24.3 (mlx-lm peak memory)"
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Did it run?
+      options:
+        - Ran fine
+        - Ran, but slow or swapping
+        - Did not fit / failed to load
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Context length used, prompt size, macOS version, sysctl changes, anything else useful.
+  - type: checkboxes
+    id: honest
+    attributes:
+      label: Confirmation
+      options:
+        - label: I measured this myself on the Mac described above.
+          required: true

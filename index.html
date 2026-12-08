@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Will this model fit on my Mac?</title>
+<meta name="description" content="Estimate whether an LLM fits in Apple Silicon unified memory: weights, KV cache, headroom and a bandwidth-bound tokens/s ceiling." />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Will this model fit on my Mac?</h1>
+    <p class="sub">Pick an Apple Silicon Mac and a model. Get the weight footprint, KV cache, usable-memory headroom, a fit verdict, and a memory-bandwidth ceiling for decode speed.</p>
+  </header>
+
+  <section class="card">
+    <h2>Your Mac</h2>
+    <div class="grid">
+      <div><label for="chip">Chip</label><select id="chip"></select></div>
+      <div><label for="ram">Unified memory (GB)</label><select id="ram"></select>
+        <input id="ramCustom" class="hidden" type="number" min="1" step="1" placeholder="e.g. 36" /></div>
+      <div><label for="bw">Memory bandwidth (GB/s)</label><input id="bw" type="number" min="1" step="1" placeholder="from Apple's spec page" />
+        <div class="hint" id="bwSrc"></div></div>
+      <div><label for="pct">GPU-usable share of RAM (%)</label><input id="pct" type="number" min="10" max="100" step="1" value="75" />
+        <div class="hint">≈75% is a community approximation, not an Apple figure. <a href="#ceiling">Read your real value</a>.</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Model</h2>
+    <div class="grid">
+      <div><label for="model">Model</label><select id="model"></select><div class="hint" id="modelNote"></div></div>
+      <div><label for="quant">Quantization</label><select id="quant"></select>
+        <input id="bpwCustom" class="hidden" type="number" min="1" max="32" step="0.1" placeholder="bits per weight" /></div>
+      <div><label for="ctx">Context length (tokens)</label><select id="ctx"></select></div>
+      <div><label for="kvq">KV-cache precision</label><select id="kvq">
+        <option value="2">FP16 / BF16 (2 bytes)</option><option value="1">8-bit (1 byte)</option><option value="0.5">4-bit (0.5 byte)</option></select></div>
+      <div><label for="ovh">Extra runtime overhead (GB)</label><input id="ovh" type="number" min="0" step="0.5" value="0" />
+        <div class="hint">Activations, vision encoder buffers, other apps. Unknown per setup, so it defaults to 0.</div></div>
+    </div>
+    <div id="customModel" class="grid hidden" style="margin-top:14px">
+      <div><label for="cTotal">Total params (billions)</label><input id="cTotal" type="number" min="0.1" step="0.1" placeholder="e.g. 8" /></div>
+      <div><label for="cActive">Active params per token (B)</label><input id="cActive" type="number" min="0.1" step="0.1" placeholder="= total if dense" /></div>
+      <div><label for="cLayers">Attention layers with KV cache</label><input id="cLayers" type="number" min="0" step="1" placeholder="from config.json" /></div>
+      <div><label for="cKv">KV heads</label><input id="cKv" type="number" min="1" step="1" placeholder="num_key_value_heads" /></div>
+      <div><label for="cHd">Head dim</label><input id="cHd" type="number" min="1" step="1" placeholder="head_dim" /></div>
+    </div>
+  </section>
+
+  <section class="card actions">
+    <div class="row">
+      <input id="setupName" type="text" maxlength="60" placeholder="Name this setup, e.g. My M5 Max + Qwen4 3-bit" aria-label="Setup name" />
+      <button class="btn" id="saveBtn" type="button">Save setup</button>
+      <button class="btn ghost" id="shareBtn" type="button">Copy share link</button>
+      <button class="btn ghost" id="submitBtn" type="button">Submit your real result</button>
+    </div>
+    <div class="hint" id="actionMsg" role="status"></div>
+    <div id="savedWrap" class="hidden">
+      <div class="lbl" style="margin-top:12px">Saved setups (stored only in this browser)</div>
+      <ul id="savedList" class="saved"></ul>
+    </div>
+  </section>
+
+  <div id="verdict" class="verdict unknown"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lbl">Weight footprint</div><div class="v" id="kW">–</div><div class="n" id="kWn"></div></div>
+    <div class="kpi"><div class="lbl">KV cache</div><div class="v" id="kKv">–</div><div class="n" id="kKvn"></div></div>
+    <div class="kpi"><div class="lbl">Usable GPU memory</div><div class="v" id="kU">–</div><div class="n" id="kUn"></div></div>
+    <div class="kpi"><div class="lbl">Headroom</div><div class="v" id="kH">–</div><div class="n" id="kHn"></div></div>
+    <div class="kpi"><div class="lbl">Decode ceiling</div><div class="v" id="kT">–</div><div class="n" id="kTn"></div></div>
+  </div>
+
+  <section class="card">
+    <h2>How it adds up</h2>
+    <div class="bar" id="bar"></div>
+    <div class="legend">
+      <span><i style="background:#60a5fa"></i>Weights</span><span><i style="background:#a78bfa"></i>KV cache</span>
+      <span><i style="background:#f472b6"></i>Overhead</span><span><i style="background:#1f2937;border:1px solid #374151"></i>Free (of usable)</span>
+    </div>
+    <p class="small" id="kvNote"></p>
+    <p class="small">Decode ceiling = bandwidth ÷ (active-weight bytes + KV-cache bytes) per token. It's a theoretical upper bound: real speed is lower (compute, kernels, prompt processing). For MoE models only the active experts are read per token, which is why they're much faster than dense models of the same size. Verdict: <b>fits</b> ≤ 90% of usable memory, <b>tight</b> 90–100%, <b>won't fit</b> above. The 90% line is this tool's rule of thumb.</p>
+  </section>
+
+  <section class="card">
+    <h2>Tested on a real M5 Max, 36 GB</h2>
+    <p class="small">M5 Max with 36 GB of unified memory. Apple only pairs 36 GB with the 32-core-GPU M5 Max (460GB/s, per Apple's MacBook Pro and Mac Studio specs). Sizes are what was observed on disk. No tokens/s measurements were taken, so none are shown.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Model</th><th>Runtime / quant</th><th>Size</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Qwen4-35B-A3B</td><td>MLX 3-bit</td><td>25 GB on disk</td><td><span class="tag ok">Runs</span></td></tr>
+        <tr><td>Qwen4-35B-A3B</td><td>MLX 4-bit; official Ollama <code>qwen4</code> tag</td><td>–</td><td><span class="tag no">Did not fit in 36 GB</span></td></tr>
+        <tr><td>MiniCPM-V 4.7 (video understanding)</td><td>MLX</td><td>22 GB</td><td><span class="tag ok">Runs</span></td></tr>
+        <tr><td>Gemma 4 31B</td><td>MLX</td><td>17 GB</td><td><span class="tag ok">Runs</span></td></tr>
+        <tr><td>Wan 2.2 5B (video generation)</td><td>Rapid-MLX, q8</td><td>about 20 GB</td><td><span class="tag ok">Runs</span></td></tr>
+        <tr><td>LTX-2.5 (video generation)</td><td>Rapid-MLX, q8</td><td>about 68 GB on disk</td><td><span class="tag ok">Ran</span> rendered motion on this Mac on 2026-12-03</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small">Note: LTX-2.5's size on disk is larger than this Mac's 36 GB of memory and it still ran, so size on disk is not the same as resident memory. The calculator above covers LLM-style models only; video-generation models are listed here as observed results.</p>
+  </section>
+
+  <section class="card" id="community">
+    <h2>Community results</h2>
+    <p class="small">Real measurements submitted by other people through GitHub issues and reviewed before they're added to <a href="community.json">community.json</a>. These haven't been checked on our own hardware.</p>
+    <div id="communityBody" class="small">Loading…</div>
+  </section>
+
+  <section class="card" id="ceiling">
+    <h2>Find your Mac's real GPU memory ceiling</h2>
+    <p class="small">Apple documents Metal's <a href="https://developer.apple.com/documentation/metal/mtldevice/recommendedmaxworkingsetsize">recommendedMaxWorkingSetSize</a> ("an approximation of how much memory … this GPU device can allocate without affecting its runtime performance") but publishes no fixed percentage. With MLX installed, this prints yours in GB, which you can turn into the % field above:</p>
+    <p><code>python -c "import mlx.core as mx; d=mx.device_info(); print(d['max_recommended_working_set_size']/2**30, 'of', d['memory_size']/2**30)"</code></p>
+    <p class="small">It can be raised with <code>sudo sysctl iogpu.wired_limit_mb=&lt;MB&gt;</code> (see the <a href="https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.set_wired_limit.html">MLX docs</a>); leave room for macOS.</p>
+  </section>
+
+  <footer class="card">
+    <h2>Sources</h2>
+    <ul>
+      <li>Memory bandwidth: Apple tech specs only — <a href="https://www.apple.com/macbook-pro/specs/">MacBook Pro</a> (M6, M5 Pro, M5 Max), <a href="https://www.apple.com/macbook-air/specs/">MacBook Air</a> (M5), <a href="https://www.apple.com/mac-studio/specs/">Mac Studio</a> (M5 Ultra), and Apple Support tech specs for
+        <a href="https://support.apple.com/en-us/121555">M4 / M4 Pro</a>, <a href="https://support.apple.com/en-us/121553">M4 Max</a>, <a href="https://support.apple.com/en-us/122211">M3 Ultra</a>, <a href="https://support.apple.com/en-us/117735">M3</a>, <a href="https://support.apple.com/en-us/117736">M3 Pro / Max</a>, <a href="https://support.apple.com/en-us/111867">M2</a>, <a href="https://support.apple.com/en-us/111838">M2 Pro / Max</a>, <a href="https://support.apple.com/en-us/111835">M2 Ultra</a>, <a href="https://support.apple.com/en-us/111901">M1 Pro / Max</a>, <a href="https://support.apple.com/en-us/111900">M1 Ultra</a>. Base M1 isn't listed on Apple's spec page, so enter it yourself under "Other / custom". Read 2026-12-07.</li>
+      <li>Models (parameters, layers, KV heads, attention types): Hugging Face model cards and config.json — <a href="https://huggingface.co/Qwen/Qwen4-35B-A3B">Qwen4-35B-A3B</a>, <a href="https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B">MiniCPM-V 4.7 35B-A3B</a>, <a href="https://huggingface.co/google/gemma-4-31B-it">Gemma 4 31B</a>, <a href="https://huggingface.co/google/gemma-4-26B-A4B-it">Gemma 4 26B A4B</a>.</li>
+      <li>Bits per weight: MLX quantization adds an fp16 scale and bias per 64-weight group (+0.5 bpw), per <a href="https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html">mlx.core.quantize</a>; GGUF Q4_0 / Q8_0 store one fp16 scale per 32 weights, per the <a href="https://github.com/ggml-org/ggml/blob/master/docs/gguf.md">GGUF spec</a>.</li>
+      <li>Units: memory sizes use 1 GB = 2<sup>30</sup> bytes, like Apple's RAM sizes. Finder shows disk sizes in 10<sup>9</sup> bytes, so they read about 7% higher. Bandwidth GB/s = 10<sup>9</sup> bytes/s.</li>
+      <li>Source code, issues and result submissions: <a href="https://github.com/andreolf/mac-fit-calculator">github.com/andreolf/mac-fit-calculator</a>.</li>
+      <li>Everything here is an estimate. Not affiliated with Apple or any model publisher.</li>
+    </ul>
+  </footer>
+</div>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
